@@ -1,0 +1,10 @@
+export type Product = { id:string; name:string; category:string; price:number; oldPrice?:number; rating:number; reviews:number; badge?:string; image:string; tone:string };
+export const products: Product[] = [
+{id:"audio-01",name:"Studio Wireless Headphones",category:"Electronics",price:4299,oldPrice:5999,rating:4.8,reviews:284,badge:"BESTSELLER",image:"https://images.unsplash.com/photo-1505740420928-5e560c06d30e?auto=format&fit=crop&w=900&q=85",tone:"sand"},
+{id:"watch-02",name:"Minimal Chronograph Watch",category:"Fashion",price:6890,oldPrice:8490,rating:4.7,reviews:156,badge:"NEW ARRIVAL",image:"https://images.unsplash.com/photo-1523275335684-37898b6baf30?auto=format&fit=crop&w=900&q=85",tone:"cream"},
+{id:"lamp-03",name:"Sculptural Table Light",category:"Home",price:2490,rating:4.9,reviews:98,image:"https://images.unsplash.com/photo-1507473885765-e6ed057f782c?auto=format&fit=crop&w=900&q=85",tone:"peach"},
+{id:"bag-04",name:"Everyday Carry Tote",category:"Fashion",price:1790,oldPrice:2290,rating:4.6,reviews:213,badge:"LIMITED OFFER",image:"https://images.unsplash.com/photo-1590874103328-eac38a683ce7?auto=format&fit=crop&w=900&q=85",tone:"sage"},
+{id:"speaker-05",name:"Portable Bluetooth Speaker",category:"Electronics",price:3199,rating:4.8,reviews:172,image:"https://images.unsplash.com/photo-1608043152269-423dbba4e7e1?auto=format&fit=crop&w=900&q=85",tone:"blue"},
+{id:"chair-06",name:"Oak & Linen Lounge Chair",category:"Home",price:12990,oldPrice:15990,rating:4.9,reviews:67,badge:"DESIGN PICK",image:"https://images.unsplash.com/photo-1505693416388-ac5ce068fe85?auto=format&fit=crop&w=900&q=85",tone:"sand"},
+{id:"camera-07",name:"Pocket Digital Camera",category:"Electronics",price:8990,rating:4.5,reviews:81,image:"https://images.unsplash.com/photo-1516035069371-29a1b244cc32?auto=format&fit=crop&w=900&q=85",tone:"cream"},
+{id:"vase-08",name:"Hand-finished Ceramic Vase",category:"Home",price:990,oldPrice:1290,rating:4.7,reviews:119,image:"https://images.unsplash.com/photo-1578500494198-246f612d3b3d?auto=format&fit=crop&w=900&q=85",tone:"peach"}];
