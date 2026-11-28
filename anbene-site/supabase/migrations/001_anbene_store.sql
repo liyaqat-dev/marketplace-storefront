@@ -1,0 +1,17 @@
+create extension if not exists pgcrypto;
+create table if not exists public.profiles(id uuid primary key references auth.users(id) on delete cascade,full_name text,phone text,role text not null default 'customer' check(role in('customer','admin')),created_at timestamptz not null default now());
+create table if not exists public.categories(id uuid primary key default gen_random_uuid(),name text not null unique,slug text not null unique,sort_order integer not null default 0);
+create table if not exists public.products(id uuid primary key default gen_random_uuid(),slug text not null unique,name text not null,description text,category_id uuid references public.categories(id),price_inr integer not null check(price_inr>=0),compare_at_price_inr integer check(compare_at_price_inr is null or compare_at_price_inr>=price_inr),image_url text,inventory integer not null default 0 check(inventory>=0),is_active boolean not null default true,created_at timestamptz not null default now());
+create table if not exists public.orders(id uuid primary key default gen_random_uuid(),user_id uuid not null references auth.users(id),status text not null default 'placed' check(status in('placed','confirmed','packed','shipped','delivered','cancelled')),payment_status text not null default 'pending' check(payment_status in('pending','paid','failed','refunded')),subtotal_inr integer not null check(subtotal_inr>=0),shipping_inr integer not null default 0 check(shipping_inr>=0),total_inr integer not null check(total_inr>=0),shipping_address jsonb not null,created_at timestamptz not null default now());
+create table if not exists public.order_items(id uuid primary key default gen_random_uuid(),order_id uuid not null references public.orders(id) on delete cascade,product_id uuid references public.products(id),product_name text not null,unit_price_inr integer not null,quantity integer not null check(quantity>0));
+alter table public.profiles enable row level security; alter table public.categories enable row level security; alter table public.products enable row level security; alter table public.orders enable row level security; alter table public.order_items enable row level security;
+create policy "profile owner read" on public.profiles for select using(auth.uid()=id);
+create policy "profile owner update" on public.profiles for update using(auth.uid()=id);
+create policy "categories public read" on public.categories for select using(true);
+create policy "active products public read" on public.products for select using(is_active=true);
+create policy "customer reads own orders" on public.orders for select using(auth.uid()=user_id);
+create policy "customer creates own orders" on public.orders for insert with check(auth.uid()=user_id);
+create policy "customer reads own items" on public.order_items for select using(exists(select 1 from public.orders o where o.id=order_id and o.user_id=auth.uid()));
+create index if not exists products_category_idx on public.products(category_id);
+create index if not exists orders_user_created_idx on public.orders(user_id,created_at desc);
+insert into public.categories(name,slug,sort_order) values('Electronics','electronics',1),('Home','home',2),('Fashion','fashion',3) on conflict(slug) do nothing;
