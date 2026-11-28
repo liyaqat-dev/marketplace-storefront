@@ -1,4 +1,30 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
+import AppShell from "@/components/app-shell";
 import "./globals.css";
-export const metadata: Metadata = { title: "ANBENE | Considered finds. Everyday good.", description: "Thoughtfully chosen essentials for everyday living.", icons: { icon: "/favicon.svg" }, manifest: "/site.webmanifest", themeColor: "#171717" };
-export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) { return <html lang="en"><body>{children}</body></html>; }
+
+const basePath = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
+
+export const metadata: Metadata = {
+  title: "ANBENE | Everyday finds, made simple",
+  description: "Explore the ANBENE everyday shopping experience.",
+  icons: {
+    icon: basePath + "/favicon.svg",
+    shortcut: basePath + "/favicon.svg",
+  },
+  manifest: basePath + "/site.webmanifest",
+};
+
+export const viewport: Viewport = {
+  themeColor: "#171717",
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+};
+
+export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+  return (
+    <html lang="en">
+      <body><AppShell>{children}</AppShell></body>
+    </html>
+  );
+}
