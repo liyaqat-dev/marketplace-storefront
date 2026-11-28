@@ -55,6 +55,10 @@ export default function AppShell({ children }: { children: ReactNode }) {
   return (
     <SearchContext.Provider value={{ query, setQuery }}>
       <div className="app-shell">
+        {cleanPath.startsWith("/admin") ? (
+          <div className="admin-app">{children}</div>
+        ) : (
+          <>
         <header className="app-topbar">
           <Link className="app-brand" href="/" aria-label="ANBENE home">
             <img src={basePath + "/brand/anbene-mark.svg"} alt="" width="36" height="36" />
@@ -121,6 +125,8 @@ export default function AppShell({ children }: { children: ReactNode }) {
             })}
           </div>
         </nav>
+          </>
+        )}
       </div>
     </SearchContext.Provider>
   );
