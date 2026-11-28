@@ -1,0 +1,1 @@
+import Storefront from "@/components/storefront";\nexport default function HomePage() { return <Storefront />; }\n
