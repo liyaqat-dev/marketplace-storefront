@@ -5,11 +5,12 @@ import { Query } from "appwrite";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { motion, useReducedMotion } from "motion/react";
+import { useCart } from "@/components/cart-store";
 import type { LucideIcon } from "lucide-react";
 import {
   ArrowRight, Bell, BookOpen, Check, ChevronRight, CircleHelp, CupSoda, Fish,
-  Grid2X2, Heart, House, Package, Search, ShieldCheck, ShoppingBag,
-  ShoppingBasket, Sparkles, UserRound,
+  Grid2X2, Heart, House, Info, Minus, Package, Plus, Search, ShieldCheck,
+  ShoppingBag, ShoppingBasket, Sparkles, Trash2, UserRound,
 } from "lucide-react";
 import { useAppSearch } from "@/components/app-shell";
 import { APPWRITE_DATABASE_ID, APPWRITE_PRODUCT_IMAGES_BUCKET_ID, APPWRITE_STOREFRONT_PRODUCTS_TABLE_ID, storage, tablesDB } from "@/lib/appwrite/client";
@@ -114,18 +115,20 @@ function ProductCard({ product, index }: { product: StoreProduct; index: number 
       whileHover={reduceMotion ? undefined : { y: -3, boxShadow: "0 12px 28px rgba(27, 23, 18, 0.09)" }}
       whileTap={reduceMotion ? undefined : { scale: 0.985 }}
       transition={{ duration: reduceMotion ? 0 : 0.26, delay: reduceMotion ? 0 : Math.min(index * 0.025, 0.16), ease: [0.22, 1, 0.36, 1] }}>
-      <div className="product-card__media">
+      <Link className="product-card__link" href={"/product/?id=" + encodeURIComponent(product.$id)} aria-label={"View " + product.name}>
+<div className="product-card__media">
         {imageUrl && imageMode !== "failed" ? <img src={imageUrl} alt={product.name} loading="lazy" decoding="async" onError={() => setImageMode((mode) => mode === "preview" ? "original" : "failed")} /> : (
           <span className="product-card__placeholder"><Package size={34} strokeWidth={1.5} /></span>
         )}
         {product.is_featured ? <span className="product-card__featured">Featured</span> : null}
       </div>
-      <div className="product-card__copy">
+        <div className="product-card__copy">
         <h3>{product.name}</h3>
         <strong>{formatRupees(product.price_minor)}</strong>
         {product.description ? <p>{product.description}</p> : null}
       </div>
-    </motion.article>
+          </Link>
+      </motion.article>
   );
 }
 
