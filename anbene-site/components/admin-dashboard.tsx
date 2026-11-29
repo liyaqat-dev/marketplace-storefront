@@ -1,10 +1,11 @@
 "use client";
 
-import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
+import { FormEvent, useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { ID, Permission, Query, Role } from "appwrite";
 import {
-  AlertCircle, ArrowLeft, CheckCircle2, Eye, EyeOff, Filter, History, LayoutDashboard,
-  LoaderCircle, LogOut, Mail, Package, Plus, Receipt, Search, ShieldCheck, Tags, Upload, Users,
+  AlertCircle, AlertTriangle, ArrowLeft, CheckCircle2, Eye, EyeOff, Filter, Hand, History, LayoutDashboard,
+  LoaderCircle, LogOut, Mail, Package, Plus, Receipt, Search, ShieldCheck, Tags, Trash2, Upload, Users, X,
 } from "lucide-react";
 import {
   account, APPWRITE_ADMIN_TEAM_ID, APPWRITE_DATABASE_ID,
@@ -138,6 +139,16 @@ export default function AdminDashboard() {
   const [transactionStatusFilter, setTransactionStatusFilter] = useState("all");
   const [inviteEmail, setInviteEmail] = useState("");
 
+  const [deleteTarget, setDeleteTarget] = useState<ProductRow | null>(null);
+  const [deletingProductId, setDeletingProductId] = useState<string | null>(null);
+  const [holdingProductId, setHoldingProductId] = useState<string | null>(null);
+  const holdTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const holdOriginRef = useRef<{ x: number; y: number } | null>(null);
+  const deleteCancelRef = useRef<HTMLButtonElement | null>(null);
+  const deleteTriggerRef = useRef<HTMLElement | null>(null);
+  const deletingProductIdRef = useRef<string | null>(null);
+  const reduceMotion = useReducedMotion();
+
   const [productName, setProductName] = useState("");
   const [productSku, setProductSku] = useState("");
   const [productDescription, setProductDescription] = useState("");
@@ -186,6 +197,67 @@ export default function AdminDashboard() {
       setLoadingData(false);
     }
   }, []);
+
+
+  function stopProductHold() {
+    if (holdTimerRef.current) {
+      clearTimeout(holdTimerRef.current);
+      holdTimerRef.current = null;
+    }
+    holdOriginRef.current = null;
+    setHoldingProductId(null);
+  }
+
+  function requestProductDelete(product: ProductRow, trigger?: HTMLElement) {
+    stopProductHold();
+    deleteTriggerRef.current = trigger ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null);
+    setDeleteTarget(product);
+  }
+
+  function startProductHold(product: ProductRow, event: ReactPointerEvent<HTMLElement>) {
+    if (busy || (event.pointerType === "mouse" && event.button !== 0)) return;
+    const target = event.target;
+    if (target instanceof HTMLElement && target.closest("button, a, input, select, textarea")) return;
+    stopProductHold();
+    const trigger = event.currentTarget;
+    holdOriginRef.current = { x: event.clientX, y: event.clientY };
+    setHoldingProductId(product.$id);
+    holdTimerRef.current = window.setTimeout(() => {
+      holdTimerRef.current = null;
+      holdOriginRef.current = null;
+      setHoldingProductId(null);
+      requestProductDelete(product, trigger);
+    }, 620);
+  }
+
+  function moveProductHold(event: ReactPointerEvent<HTMLElement>) {
+    if (!holdOriginRef.current) return;
+    const distance = Math.hypot(event.clientX - holdOriginRef.current.x, event.clientY - holdOriginRef.current.y);
+    if (distance > 12) stopProductHold();
+  }
+
+  useEffect(() => () => {
+    if (holdTimerRef.current) clearTimeout(holdTimerRef.current);
+  }, []);
+
+  useEffect(() => {
+    if (!deleteTarget) return;
+    const trigger = deleteTriggerRef.current;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const focusFrame = window.requestAnimationFrame(() => deleteCancelRef.current?.focus());
+    function handleDialogKeys(event: KeyboardEvent) {
+      if (event.key === "Escape" && !deletingProductIdRef.current) setDeleteTarget(null);
+    }
+    document.addEventListener("keydown", handleDialogKeys);
+    return () => {
+      document.removeEventListener("keydown", handleDialogKeys);
+      window.cancelAnimationFrame(focusFrame);
+      document.body.style.overflow = previousOverflow;
+      if (trigger?.isConnected) trigger.focus();
+      deleteTriggerRef.current = null;
+    };
+  }, [deleteTarget]);
 
   const loadTeam = useCallback(async () => {
     const result = await teams.listMemberships({
@@ -474,6 +546,85 @@ export default function AdminDashboard() {
     }
   }
 
+
+  async function deleteProduct(product: ProductRow) {
+    setDeletingProductId(product.$id);
+    deletingProductIdRef.current = product.$id;
+    setError("");
+    setNotice("");
+    const publicData = {
+      name: product.name,
+      slug: product.slug,
+      sku: product.sku ?? null,
+      description: product.description ?? "",
+      category_id: product.category_id ?? null,
+      price_minor: product.price_minor,
+      compare_at_price_minor: product.compare_at_price_minor ?? null,
+      currency: "INR",
+      stock_quantity: product.stock_quantity ?? 0,
+      image_file_ids: product.image_file_ids ?? [],
+      is_featured: Boolean(product.is_featured),
+    };
+    let publicRowRemoved = false;
+    try {
+      try {
+        await tablesDB.deleteRow({
+          databaseId: APPWRITE_DATABASE_ID,
+          tableId: APPWRITE_STOREFRONT_PRODUCTS_TABLE_ID,
+          rowId: product.$id,
+        });
+        publicRowRemoved = true;
+      } catch (publicDeleteError) {
+        const code = (publicDeleteError as { code?: number })?.code;
+        if (code !== 404) throw publicDeleteError;
+      }
+
+      try {
+        await tablesDB.deleteRow({
+          databaseId: APPWRITE_DATABASE_ID,
+          tableId: "products",
+          rowId: product.$id,
+        });
+      } catch (adminDeleteError) {
+        if (publicRowRemoved) {
+          try {
+            await tablesDB.createRow({
+              databaseId: APPWRITE_DATABASE_ID,
+              tableId: APPWRITE_STOREFRONT_PRODUCTS_TABLE_ID,
+              rowId: product.$id,
+              data: publicData,
+            });
+          } catch {
+            // Keep the original deletion error visible if the public row cannot be restored.
+          }
+        }
+        throw adminDeleteError;
+      }
+
+      const imageIds = Array.from(new Set(product.image_file_ids ?? []));
+      const unsharedImageIds = imageIds.filter((fileId) =>
+        !products.some((other) => other.$id !== product.$id && other.image_file_ids?.includes(fileId)),
+      );
+      const imageResults = await Promise.allSettled(unsharedImageIds.map((fileId) =>
+        storage.deleteFile({ bucketId: APPWRITE_PRODUCT_IMAGES_BUCKET_ID, fileId }),
+      ));
+      const failedImages = imageResults.filter((result) => result.status === "rejected").length;
+
+      setProducts((current) => current.filter((item) => item.$id !== product.$id));
+      setDeleteTarget(null);
+      setNotice(
+        failedImages > 0
+          ? "“" + product.name + "” was deleted. " + failedImages + " image file(s) could not be removed and may need cleanup in Appwrite Storage."
+          : "“" + product.name + "” was permanently deleted from ANBENE.",
+      );
+    } catch (deleteError) {
+      setError(messageOf(deleteError));
+    } finally {
+      deletingProductIdRef.current = null;
+      setDeletingProductId(null);
+    }
+  }
+
   async function toggleProductStatus(product: ProductRow) {
     const publish = product.status !== "published";
     setBusy(true);
@@ -736,20 +887,47 @@ export default function AdminDashboard() {
               <section className="admin-panel">
                 <div className="admin-list-heading"><div><p className="admin-eyebrow">YOUR CATALOGUE</p><h2>Products ({products.length})</h2></div><span className="admin-list-count">{counts.published} live</span></div>
                 <div className="admin-search-box"><Search size={17} /><input aria-label="Filter products" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Find a product…" /></div>
+                <p className="admin-hold-hint"><Hand size={14} /> Press and hold a product for a delete confirmation. A Delete button is also available.</p>
                 {loadingData ? <div className="admin-empty"><LoaderCircle className="admin-spin" size={22} />Loading products…</div> : filteredProducts.length === 0 ? <div className="admin-empty"><Package size={28} /><strong>No products yet</strong><span>Products you add will appear here. No sample listings are included.</span></div> : (
+
                   <div className="admin-product-list">
-                    {filteredProducts.map((product) => (
-                      <article className="admin-product-row" key={product.$id}>
-                        <div className="admin-product-thumb">
-                          {product.image_file_ids?.[0] ? <img src={String(storage.getFilePreview({ bucketId: APPWRITE_PRODUCT_IMAGES_BUCKET_ID, fileId: product.image_file_ids[0], width: 100, height: 100 }))} alt="" /> : <Package size={22} />}
-                        </div>
-                        <div className="admin-product-copy"><strong>{product.name}</strong><span>{formatRupees(product.price_minor)} · Stock {product.stock_quantity ?? 0}</span><small>{product.sku || product.slug}</small></div>
-                        <div className="admin-product-actions">
-                          <span className={"admin-status " + (product.status === "published" ? "is-live" : "is-draft")}>{product.status === "published" ? "Live" : "Draft"}</span>
-                          <button type="button" onClick={() => void toggleProductStatus(product)} disabled={busy}>{product.status === "published" ? "Unpublish" : "Publish"}</button>
-                        </div>
-                      </article>
-                    ))}
+                    <AnimatePresence initial={false}>
+                      {filteredProducts.map((product, index) => (
+                        <motion.article
+                          layout
+                          className={"admin-product-row" + (holdingProductId === product.$id ? " is-holding" : "")}
+                          key={product.$id}
+                          initial={reduceMotion ? false : { opacity: 0, y: 10 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          exit={reduceMotion ? undefined : { opacity: 0, x: -16, scale: 0.98 }}
+                          transition={{ duration: reduceMotion ? 0 : 0.22, delay: Math.min(index * 0.018, 0.12) }}
+                          onPointerDown={(event) => startProductHold(product, event)}
+                          onPointerMove={moveProductHold}
+                          onPointerUp={stopProductHold}
+                          onPointerCancel={stopProductHold}
+                          onPointerLeave={stopProductHold}
+                          onContextMenu={(event) => {
+                            const target = event.target;
+                            if (target instanceof HTMLElement && target.closest("button, a, input, select, textarea")) return;
+                            event.preventDefault();
+                            requestProductDelete(product, event.currentTarget);
+                          }}
+                          title="Press and hold to open delete confirmation"
+                        >
+                          <div className="admin-product-thumb">
+                            {product.image_file_ids?.[0] ? <img src={String(storage.getFilePreview({ bucketId: APPWRITE_PRODUCT_IMAGES_BUCKET_ID, fileId: product.image_file_ids[0], width: 100, height: 100 }))} alt="" /> : <Package size={22} />}
+                          </div>
+                          <div className="admin-product-copy"><strong>{product.name}</strong><span>{formatRupees(product.price_minor)} · Stock {product.stock_quantity ?? 0}</span><small>{product.sku || product.slug}</small></div>
+                          <div className="admin-product-actions">
+                            <span className={"admin-status " + (product.status === "published" ? "is-live" : "is-draft")}>{product.status === "published" ? "Live" : "Draft"}</span>
+                            <button type="button" onPointerDown={(event) => event.stopPropagation()} onClick={() => void toggleProductStatus(product)} disabled={busy}>{product.status === "published" ? "Unpublish" : "Publish"}</button>
+                            <button type="button" className="admin-delete-button" onPointerDown={(event) => event.stopPropagation()} onClick={(event) => requestProductDelete(product, event.currentTarget)} disabled={busy} aria-label={"Delete " + product.name}>
+                              <Trash2 size={13} /> Delete
+                            </button>
+                          </div>
+                        </motion.article>
+                      ))}
+                    </AnimatePresence>
                   </div>
                 )}
               </section>
@@ -831,8 +1009,69 @@ export default function AdminDashboard() {
             </div>
           ) : null}
 
+
         </section>
       </div>
+
+      <AnimatePresence>
+        {deleteTarget ? (
+          <motion.div
+            className="admin-dialog-backdrop"
+            initial={reduceMotion ? false : { opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: reduceMotion ? 0 : 0.18 }}
+            onMouseDown={(event) => {
+              if (event.target === event.currentTarget && !deletingProductId) setDeleteTarget(null);
+            }}
+          >
+            <motion.section
+              className="admin-delete-dialog"
+              role="alertdialog"
+              aria-modal="true"
+              aria-labelledby="admin-delete-title"
+              aria-describedby="admin-delete-description"
+              initial={reduceMotion ? false : { opacity: 0, y: 14, scale: 0.97 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={reduceMotion ? undefined : { opacity: 0, y: 8, scale: 0.98 }}
+              transition={{ type: "spring", stiffness: 430, damping: 34 }}
+              onKeyDown={(event) => {
+                if (event.key !== "Tab") return;
+                const focusable = Array.from(event.currentTarget.querySelectorAll<HTMLElement>('button:not([disabled])'));
+                if (focusable.length === 0) return;
+                const first = focusable[0];
+                const last = focusable[focusable.length - 1];
+                if (event.shiftKey && document.activeElement === first) {
+                  event.preventDefault();
+                  last.focus();
+                } else if (!event.shiftKey && document.activeElement === last) {
+                  event.preventDefault();
+                  first.focus();
+                }
+              }}
+            >
+              <div className="admin-delete-dialog__icon"><AlertTriangle size={22} /></div>
+              <button type="button" className="admin-delete-dialog__close" onClick={() => setDeleteTarget(null)} disabled={Boolean(deletingProductId)} aria-label="Close delete confirmation">
+                <X size={18} />
+              </button>
+              <p className="admin-eyebrow">DELETE PRODUCT</p>
+              <h2 id="admin-delete-title">Delete this product?</h2>
+              <p id="admin-delete-description">
+                <strong>{deleteTarget.name}</strong> will be removed from your admin catalogue and public storefront. Its unused product photo will also be removed. This action cannot be undone.
+              </p>
+              <div className="admin-delete-dialog__actions">
+                <button ref={deleteCancelRef} type="button" className="admin-secondary-button" onClick={() => setDeleteTarget(null)} disabled={Boolean(deletingProductId)}>
+                  Keep product
+                </button>
+                <button type="button" className="admin-confirm-delete-button" onClick={() => void deleteProduct(deleteTarget)} disabled={deletingProductId === deleteTarget.$id}>
+                  {deletingProductId === deleteTarget.$id ? <LoaderCircle className="admin-spin" size={16} /> : <Trash2 size={16} />}
+                  {deletingProductId === deleteTarget.$id ? "Deleting…" : "Delete product"}
+                </button>
+              </div>
+            </motion.section>
+          </motion.div>
+        ) : null}
+      </AnimatePresence>
     </main>
   );
 }
