@@ -13,6 +13,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { Bell, Bookmark, Grid2X2, House, Search, ShoppingBag, UserRound } from "lucide-react";
+import { useCart } from "@/components/cart-store";
 
 type SearchState = {
   query: string;
@@ -42,6 +43,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
   const router = useRouter();
   const [query, setQuery] = useState("");
   const reduceMotion = useReducedMotion();
+  const { itemCount } = useCart();
   const cleanPath = pathname.replace(/^\/marketplace-storefront(?=\/|$)/, "") || "/";
   const pageTransition = reduceMotion
     ? { duration: 0 }
@@ -120,6 +122,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
                   ) : null}
                   <Icon size={21} strokeWidth={active ? 2.25 : 1.8} />
                   <span>{item.label}</span>
+                  {item.href === "/cart/" && itemCount > 0 ? <span className="bottom-nav__count">{itemCount > 99 ? "99+" : itemCount}</span> : null}
                 </Link>
               );
             })}
