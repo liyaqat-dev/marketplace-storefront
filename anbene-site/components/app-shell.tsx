@@ -59,7 +59,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
           <div className="admin-app">{children}</div>
         ) : (
           <>
-        <header className="app-topbar">
+        <motion.header className="app-topbar" initial={reduceMotion ? false : { opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: reduceMotion ? 0 : 0.28, ease: [0.22, 1, 0.36, 1] }}>
           <Link className="app-brand" href="/" aria-label="ANBENE home">
             <img src={basePath + "/brand/anbene-mark.svg"} alt="" width="36" height="36" />
             <span>ANBENE</span>
@@ -82,7 +82,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
             <Bell size={20} strokeWidth={1.8} />
             <span className="notification-indicator" aria-hidden="true" />
           </Link>
-        </header>
+        </motion.header>
 
         <div className="app-content">
           <AnimatePresence mode="wait" initial={false}>
@@ -99,7 +99,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
           </AnimatePresence>
         </div>
 
-        <nav className="bottom-nav" aria-label="Main navigation">
+        <motion.nav className="bottom-nav" aria-label="Main navigation" initial={reduceMotion ? false : { opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: reduceMotion ? 0 : 0.3, delay: reduceMotion ? 0 : 0.04, ease: [0.22, 1, 0.36, 1] }}>
           <div className="bottom-nav__inner">
             {navigation.map((item) => {
               const Icon = item.icon;
@@ -124,7 +124,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
               );
             })}
           </div>
-        </nav>
+        </motion.nav>
           </>
         )}
       </div>
