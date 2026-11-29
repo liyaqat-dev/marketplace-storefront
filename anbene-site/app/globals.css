@@ -446,3 +446,41 @@ button { color: inherit; }
   .product-card__copy h3 { font-size: 11px; }
   .product-card__copy > strong { font-size: 12px; }
 }
+
+
+/* Refined catalogue interactions */
+.admin-hold-hint { display: flex; align-items: center; gap: 7px; margin: 10px 1px 4px; color: #928a82; font-size: 9px; line-height: 1.5; }
+.admin-hold-hint svg { flex: 0 0 auto; color: #e85a0c; }
+.admin-product-row { position: relative; overflow: hidden; touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; transition: background 180ms ease, border-color 180ms ease; }
+.admin-product-row.is-holding { background: #fff8f3; }
+.admin-product-row.is-holding::after { position: absolute; right: 0; bottom: 0; left: 0; height: 3px; content: ""; background: linear-gradient(90deg, #ff8a48, #ff5a00); transform-origin: left center; animation: admin-hold-fill 620ms linear forwards; pointer-events: none; }
+@keyframes admin-hold-fill { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+.admin-product-actions .admin-delete-button { display: inline-flex; min-height: 28px; align-items: center; justify-content: center; gap: 5px; padding: 5px 8px; color: #a63d30; background: #fff5f3; border: 1px solid #f2ddd9; border-radius: 8px; }
+.admin-product-actions .admin-delete-button:hover { color: #8e2e23; background: #ffebe7; border-color: #edc9c2; }
+.admin-dialog-backdrop { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; padding: 18px; background: rgb(24 20 17 / 48%); backdrop-filter: blur(7px); -webkit-backdrop-filter: blur(7px); }
+.admin-delete-dialog { position: relative; width: min(100%, 420px); padding: 28px; background: #fff; border: 1px solid rgb(255 255 255 / 70%); border-radius: 24px; box-shadow: 0 28px 90px rgb(20 15 10 / 24%); }
+.admin-delete-dialog__icon { display: grid; width: 48px; height: 48px; place-items: center; margin-bottom: 20px; color: #a63d30; background: #fff0ed; border: 1px solid #f7dfda; border-radius: 16px; }
+.admin-delete-dialog__close { position: absolute; top: 17px; right: 17px; display: grid; width: 38px; height: 38px; place-items: center; color: #817a73; background: #f7f6f4; border: 1px solid #eeece8; border-radius: 12px; }
+.admin-delete-dialog__close:hover { color: #332e29; background: #f0eeeb; }
+.admin-delete-dialog .admin-eyebrow { margin-bottom: 8px; }
+.admin-delete-dialog h2 { margin: 0 42px 10px 0; color: #211e1b; font-size: 23px; font-weight: 750; letter-spacing: -.055em; }
+.admin-delete-dialog > p:not(.admin-eyebrow) { margin: 0; color: #77716b; font-size: 12px; line-height: 1.7; overflow-wrap: anywhere; }
+.admin-delete-dialog > p strong { color: #322d28; }
+.admin-delete-dialog__actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 25px; }
+.admin-secondary-button, .admin-confirm-delete-button { display: inline-flex; min-height: 46px; align-items: center; justify-content: center; gap: 8px; padding: 0 13px; border-radius: 12px; font-size: 11px; font-weight: 750; transition: transform 160ms ease, background 160ms ease, border-color 160ms ease; }
+.admin-secondary-button { color: #554f49; background: #fff; border: 1px solid #e9e6e2; }
+.admin-secondary-button:hover { background: #f8f7f5; border-color: #d9d4ce; }
+.admin-confirm-delete-button { color: #fff; background: #bd4034; border: 1px solid #bd4034; }
+.admin-confirm-delete-button:hover { background: #a93228; border-color: #a93228; transform: translateY(-1px); }
+.admin-confirm-delete-button:disabled, .admin-secondary-button:disabled, .admin-delete-dialog__close:disabled { opacity: .62; cursor: wait; transform: none; }
+.admin-product-row:focus-within { border-radius: 10px; outline: 2px solid rgb(255 90 0 / 22%); outline-offset: 2px; }
+@media (max-width: 520px) {
+  .admin-delete-dialog { padding: 23px 20px 20px; border-radius: 21px; }
+  .admin-delete-dialog h2 { font-size: 21px; }
+  .admin-delete-dialog__actions { grid-template-columns: 1fr; }
+  .admin-delete-dialog__actions button { min-height: 48px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .admin-product-row, .admin-secondary-button, .admin-confirm-delete-button { transition: none !important; }
+  .admin-product-row.is-holding::after { animation-duration: .01ms !important; }
+}
