@@ -391,3 +391,31 @@ button { color: inherit; }
   .admin-product-actions button { font-size: 8px; }
   .admin-form-grid { grid-template-columns: 1fr; }
 }
+
+
+/* Transaction history, owner access and admin filters */
+.admin-filter-row { display: flex; align-items: end; flex-wrap: wrap; gap: 10px; margin: 15px 0 10px; }
+.admin-filter-row .admin-search-box { flex: 1 1 230px; min-width: 200px; margin: 0; }
+.admin-filter-control { display: grid; min-width: 145px; gap: 6px; color: #5e5852; }
+.admin-filter-control > span { font-size: 9px; font-weight: 750; }
+.admin-filter-control select { width: 100%; min-height: 41px; padding: 0 11px; color: #393530; background: #fff; border: 1px solid #e9e6e2; border-radius: 10px; font: inherit; font-size: 10px; }
+.admin-filter-control select:focus { outline: 2px solid rgb(255 90 0 / 22%); border-color: #f5a77f; }
+.admin-transaction-list, .admin-member-list { display: grid; }
+.admin-transaction-row { display: grid; grid-template-columns: 38px minmax(0, 1fr) auto; align-items: center; gap: 12px; min-height: 76px; padding: 12px 0; border-bottom: 1px solid #f1efec; }
+.admin-transaction-row:last-child, .admin-member-row:last-child { border-bottom: 0; }
+.admin-transaction-icon, .admin-member-avatar { display: grid; width: 36px; height: 36px; place-items: center; color: #e85a0c; background: #fff2e9; border-radius: 11px; }
+.admin-transaction-copy, .admin-transaction-total, .admin-member-row > span:nth-child(2) { display: grid; min-width: 0; gap: 4px; }
+.admin-transaction-copy strong, .admin-member-row strong { overflow: hidden; color: #332f2b; font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+.admin-transaction-copy small, .admin-member-row small, .admin-transaction-total small { overflow-wrap: anywhere; color: #918a82; font-size: 9px; line-height: 1.45; }
+.admin-transaction-total { justify-items: end; text-align: right; }
+.admin-transaction-total strong { font-size: 12px; white-space: nowrap; }
+.admin-member-row { display: grid; grid-template-columns: 38px minmax(0, 1fr) auto; align-items: center; gap: 11px; min-height: 65px; border-bottom: 1px solid #f1efec; }
+.admin-member-row > span:last-child { justify-self: end; }
+@media (max-width: 520px) {
+  .admin-filter-row { display: grid; grid-template-columns: 1fr 1fr; }
+  .admin-filter-row .admin-search-box { grid-column: 1 / -1; min-width: 0; }
+  .admin-filter-control { min-width: 0; }
+  .admin-transaction-row { grid-template-columns: 34px minmax(0, 1fr); }
+  .admin-transaction-icon { width: 33px; height: 33px; }
+  .admin-transaction-total { grid-column: 2; justify-items: start; text-align: left; }
+}
