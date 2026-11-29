@@ -12,7 +12,7 @@ import {
   ShoppingBasket, Sparkles, UserRound,
 } from "lucide-react";
 import { useAppSearch } from "@/components/app-shell";
-import { APPWRITE_DATABASE_ID, tablesDB } from "@/lib/appwrite/client";
+import { APPWRITE_DATABASE_ID, APPWRITE_PRODUCT_IMAGES_BUCKET_ID, APPWRITE_STOREFRONT_PRODUCTS_TABLE_ID, storage, tablesDB } from "@/lib/appwrite/client";
 
 type Category = {
   name: string;
@@ -38,6 +38,91 @@ const categoryIcons: Record<string, LucideIcon> = {
   "vegetables-fruits-fish": Fish,
   "cool-drinks": CupSoda,
 };
+
+type StoreProduct = {
+  $id: string;
+  name: string;
+  slug: string;
+  sku?: string | null;
+  description?: string | null;
+  category_id?: string | null;
+  price_minor: number;
+  compare_at_price_minor?: number | null;
+  currency?: string;
+  stock_quantity?: number;
+  image_file_ids?: string[];
+  is_featured?: boolean;
+};
+
+function slugify(value: string): string {
+  return value.toLowerCase().trim().normalize("NFKD")
+    .replace(/[\\u0300-\\u036f]/g, "")
+    .replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+}
+
+function formatRupees(paise: number): string {
+  return new Intl.NumberFormat("en-IN", {
+    style: "currency", currency: "INR", maximumFractionDigits: 2,
+  }).format((Number(paise) || 0) / 100);
+}
+
+function usePublishedProducts() {
+  const [products, setProducts] = useState<StoreProduct[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    void tablesDB.listRows({
+      databaseId: APPWRITE_DATABASE_ID,
+      tableId: APPWRITE_STOREFRONT_PRODUCTS_TABLE_ID,
+      queries: [Query.orderDesc("$createdAt"), Query.limit(100)],
+    }).then((result) => {
+      if (active) setProducts(result.rows as unknown as StoreProduct[]);
+    }).catch(() => {
+      if (active) setFailed(true);
+    }).finally(() => {
+      if (active) setLoading(false);
+    });
+    return () => { active = false; };
+  }, []);
+
+  return { products, loading, failed };
+}
+
+function ProductCard({ product }: { product: StoreProduct }) {
+  const imageId = product.image_file_ids?.[0];
+  const imageUrl = imageId
+    ? String(storage.getFilePreview({
+        bucketId: APPWRITE_PRODUCT_IMAGES_BUCKET_ID,
+        fileId: imageId,
+        width: 520,
+        height: 520,
+        quality: 85,
+      }))
+    : "";
+
+  return (
+    <article className="product-card">
+      <div className="product-card__media">
+        {imageUrl ? <img src={imageUrl} alt={product.name} loading="lazy" /> : (
+          <span className="product-card__placeholder"><Package size={34} strokeWidth={1.5} /></span>
+        )}
+        {product.is_featured ? <span className="product-card__featured">Featured</span> : null}
+      </div>
+      <div className="product-card__copy">
+        <h3>{product.name}</h3>
+        <strong>{formatRupees(product.price_minor)}</strong>
+        {product.description ? <p>{product.description}</p> : null}
+      </div>
+    </article>
+  );
+}
+
+function ProductGrid({ products }: { products: StoreProduct[] }) {
+  return <div className="product-grid">{products.map((product) => <ProductCard key={product.$id} product={product} />)}</div>;
+}
 
 function useStoreCategories() {
   const [items, setItems] = useState<Category[]>(defaultCategories);
@@ -131,6 +216,8 @@ function CategoryCard({ item, index, onSelect }: {
 
 export function HomeScreen() {
   const categories = useStoreCategories();
+  const { products, loading, failed } = usePublishedProducts();
+
   return (
     <div className="screen screen-home">
       <section className="home-hero">
@@ -172,14 +259,22 @@ export function HomeScreen() {
         </div>
       </section>
 
-      <section className="catalog-placeholder">
-        <div className="catalog-placeholder__symbol"><Grid2X2 size={24} /></div>
-        <div>
-          <p className="eyebrow">YOUR ANBENE STORE</p>
-          <h2>Your catalogue starts here.</h2>
-          <p>Product listings will appear when your real catalogue is connected. No sample products or placeholder prices are shown.</p>
+      <section className="home-section">
+        <div className="section-title-row">
+          <div><p className="eyebrow">THE LIVE CATALOGUE</p><h2>Products at ANBENE</h2></div>
+          <Link className="text-link" href="/search/">Browse all<ArrowRight size={15} /></Link>
         </div>
-        <Link href="/categories/" aria-label="Open categories"><ArrowRight size={20} /></Link>
+        {loading ? <div className="catalog-state">Loading the latest products…</div> : failed ? (
+          <div className="catalog-state">The catalogue could not be loaded right now. Please refresh and try again.</div>
+        ) : products.length > 0 ? (
+          <ProductGrid products={products.slice(0, 8)} />
+        ) : (
+          <div className="catalog-state">
+            <Package size={25} />
+            <strong>No products published yet</strong>
+            <span>Products appear here after they are published in the ANBENE admin dashboard.</span>
+          </div>
+        )}
       </section>
     </div>
   );
@@ -261,17 +356,41 @@ export function NotificationsScreen() {
 
 export function SearchScreen() {
   const { query } = useAppSearch();
+  const categories = useStoreCategories();
+  const { products, loading, failed } = usePublishedProducts();
+  const term = query.trim().toLowerCase();
+  const selectedCategory = categories.find((category) => category.name.toLowerCase() === term);
+  const filteredProducts = !term
+    ? products
+    : selectedCategory
+      ? products.filter((product) => product.category_id === slugify(selectedCategory.name))
+      : products.filter((product) =>
+          [product.name, product.description ?? "", product.sku ?? "", product.slug]
+            .some((value) => value.toLowerCase().includes(term)),
+        );
+
   return (
     <div className="screen">
       <ScreenHeading
         eyebrow="SEARCH ANBENE"
-        title={query.trim() ? "Your search" : "Find something good."}
-        description={query.trim() ? "Your search is ready. Results will appear when the product catalogue is connected." : "Search products and departments from the bar above."}
+        title={term ? "Search results" : "Browse products"}
+        description={term ? `Products matching “${query}”.` : "Browse the products currently published by ANBENE."}
       />
       {query.trim() ? (
         <div className="search-query-card"><Search size={19} /><span>{query}</span><Check size={17} /></div>
       ) : null}
-      <EmptyState icon={Search} eyebrow="CATALOGUE SEARCH" title="Search is ready for your catalogue" description="The search interface is in place. Connect your real product data to show matching results here." action="Browse categories" href="/categories/" />
+      {loading ? <div className="catalog-state">Loading products…</div> : failed ? (
+        <div className="catalog-state">The catalogue could not be loaded right now. Please refresh and try again.</div>
+      ) : filteredProducts.length > 0 ? (
+        <ProductGrid products={filteredProducts} />
+      ) : (
+        <div className="catalog-state">
+          <Search size={25} />
+          <strong>{term ? "No matching products" : "No products published yet"}</strong>
+          <span>{term ? "Try another product name or browse a different category." : "Published products will appear here when they are added to the catalogue."}</span>
+          <Link className="primary-action" href="/categories/">Browse categories<ArrowRight size={16} /></Link>
+        </div>
+      )}
     </div>
   );
 }
