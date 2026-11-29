@@ -113,6 +113,14 @@ function imagePermissions(isPublished: boolean): string[] {
   return permissions;
 }
 
+function storefrontProductPermissions(): string[] {
+  return [
+    Permission.read(Role.any()),
+    Permission.update(Role.team(APPWRITE_ADMIN_TEAM_ID, "owner")),
+    Permission.delete(Role.team(APPWRITE_ADMIN_TEAM_ID, "owner")),
+  ];
+}
+
 export default function AdminDashboard() {
   const [tab, setTab] = useState<Tab>("overview");
   const [email, setEmail] = useState("");
@@ -496,6 +504,7 @@ export default function AdminDashboard() {
           tableId: APPWRITE_STOREFRONT_PRODUCTS_TABLE_ID,
           rowId: createdProductId,
           data: publicData,
+              permissions: storefrontProductPermissions(),
         });
       }
 
@@ -593,6 +602,7 @@ export default function AdminDashboard() {
               tableId: APPWRITE_STOREFRONT_PRODUCTS_TABLE_ID,
               rowId: product.$id,
               data: publicData,
+              permissions: storefrontProductPermissions(),
             });
           } catch {
             // Keep the original deletion error visible if the public row cannot be restored.
@@ -650,6 +660,7 @@ export default function AdminDashboard() {
           tableId: APPWRITE_STOREFRONT_PRODUCTS_TABLE_ID,
           rowId: product.$id,
           data: publicData,
+              permissions: storefrontProductPermissions(),
         });
       } else {
         await tablesDB.deleteRow({
