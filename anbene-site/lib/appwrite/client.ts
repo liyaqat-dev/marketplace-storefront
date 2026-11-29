@@ -1,4 +1,4 @@
-import { Account, Client, Storage, TablesDB, Teams } from "appwrite";
+import { Account, Channel, Client, Realtime, Storage, TablesDB, Teams } from "appwrite";
 
 // Public project configuration only. Never place an Appwrite API key in browser code.
 export const APPWRITE_ENDPOINT = "https://sgp.cloud.appwrite.io/v1";
@@ -13,6 +13,8 @@ export const appwriteClient = new Client()
   .setProject(APPWRITE_PROJECT_ID);
 
 export const account = new Account(appwriteClient);
+export const realtime = new Realtime(appwriteClient);
+export { Channel };
 export const tablesDB = new TablesDB(appwriteClient);
 export const storage = new Storage(appwriteClient);
 export const teams = new Teams(appwriteClient);

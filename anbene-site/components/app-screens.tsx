@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Query } from "appwrite";
+import { Channel, Query } from "appwrite";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { motion, useReducedMotion } from "motion/react";
@@ -13,7 +13,7 @@ import {
   ShoppingBag, ShoppingBasket, Sparkles, Trash2, UserRound,
 } from "lucide-react";
 import { useAppSearch } from "@/components/app-shell";
-import { APPWRITE_DATABASE_ID, APPWRITE_PRODUCT_IMAGES_BUCKET_ID, APPWRITE_STOREFRONT_PRODUCTS_TABLE_ID, storage, tablesDB } from "@/lib/appwrite/client";
+import { APPWRITE_DATABASE_ID, APPWRITE_PRODUCT_IMAGES_BUCKET_ID, APPWRITE_STOREFRONT_PRODUCTS_TABLE_ID, realtime, storage, tablesDB } from "@/lib/appwrite/client";
 
 type Category = {
   name: string;
@@ -335,7 +335,66 @@ export function WishlistScreen() {
 }
 
 export function CartScreen() {
-  const { items, itemCount, subtotalMinor, updateQuantity, removeItem } = useCart();
+  const { items, itemCount, subtotalMinor, updateQuantity, removeItem, syncProduct } = useCart();
+  const cartProductIds = items.map((item) => item.$id).sort().join(",");
+
+  useEffect(() => {
+    if (!cartProductIds) return;
+    let active = true;
+    let unsubscribe: (() => void) | null = null;
+
+    const syncRow = (payload: unknown, events: string[] = []) => {
+      if (!payload || typeof payload !== "object") return;
+      const raw = payload as StoreProduct & { data?: Partial<StoreProduct> };
+      const row = raw.data ? { ...raw, ...raw.data } : raw;
+      if (!row.$id) return;
+      if (events.some((name) => name.endsWith(".delete"))) {
+        syncProduct({ $id: row.$id, stock_quantity: 0 });
+        return;
+      }
+      syncProduct({
+        $id: row.$id,
+        name: row.name,
+        slug: row.slug,
+        price_minor: row.price_minor,
+        stock_quantity: row.stock_quantity,
+        image_file_ids: row.image_file_ids,
+        sku: row.sku,
+        description: row.description,
+        category_id: row.category_id,
+      });
+    };
+
+    void tablesDB.listRows({
+      databaseId: APPWRITE_DATABASE_ID,
+      tableId: APPWRITE_STOREFRONT_PRODUCTS_TABLE_ID,
+      queries: [Query.limit(100)],
+      ttl: 0,
+    }).then((result) => {
+      if (!active) return;
+      (result.rows as unknown as StoreProduct[]).forEach((row) => syncRow(row));
+    }).catch(() => {
+      // The saved bag remains visible while the live catalogue is temporarily unavailable.
+    });
+
+    void realtime.subscribe(
+      Channel.tablesdb(APPWRITE_DATABASE_ID).table(APPWRITE_STOREFRONT_PRODUCTS_TABLE_ID).row(),
+      (event) => syncRow(event.payload, event.events),
+    ).then((subscription) => {
+      if (!active) {
+        subscription.unsubscribe();
+        return;
+      }
+      unsubscribe = () => subscription.unsubscribe();
+    }).catch(() => {
+      // Product detail still performs a fresh inventory check before add-to-bag.
+    });
+
+    return () => {
+      active = false;
+      if (unsubscribe) unsubscribe();
+    };
+  }, [cartProductIds, syncProduct]);
 
   return (
     <div className="screen cart-screen">
@@ -358,6 +417,15 @@ export function CartScreen() {
                 height: 180,
                 quality: 80,
               })) : "";
+              const stock = typeof item.stock_quantity === "number" ? Math.max(0, item.stock_quantity) : null;
+              const stockMessage = stock === null
+                ? "Checking live stock…"
+                : stock === 0
+                  ? "Out of stock"
+                  : item.quantity > stock
+                    ? "Only " + stock + " available. Reduce quantity."
+                    : stock + " available";
+              const stockIssue = stock === null || stock === 0 || item.quantity > (stock ?? 0);
               return (
                 <article className="cart-line" key={item.$id}>
                   <Link className="cart-line__media" href={"/product/?id=" + encodeURIComponent(item.$id)} aria-label={"View " + item.name}>
@@ -367,11 +435,12 @@ export function CartScreen() {
                     <Link className="cart-line__name" href={"/product/?id=" + encodeURIComponent(item.$id)}>{item.name}</Link>
                     {item.sku ? <span className="cart-line__sku">Item code: {item.sku}</span> : null}
                     <strong>{formatRupees(item.price_minor)}</strong>
+                    <span className={"cart-line__stock" + (stockIssue ? " is-warning" : "")}>{stockMessage}</span>
                     <div className="cart-line__controls">
                       <div className="quantity-control" aria-label={"Quantity for " + item.name}>
                         <button type="button" aria-label="Decrease quantity" disabled={item.quantity <= 1} onClick={() => updateQuantity(item.$id, item.quantity - 1)}><Minus size={14} /></button>
                         <span>{item.quantity}</span>
-                        <button type="button" aria-label="Increase quantity" onClick={() => updateQuantity(item.$id, item.quantity + 1)}><Plus size={14} /></button>
+                        <button type="button" aria-label="Increase quantity" disabled={stock === null || stock <= 0 || item.quantity >= stock} onClick={() => updateQuantity(item.$id, item.quantity + 1)}><Plus size={14} /></button>
                       </div>
                       <button className="cart-remove-button" type="button" onClick={() => removeItem(item.$id)}><Trash2 size={14} /> Remove</button>
                     </div>
@@ -382,8 +451,8 @@ export function CartScreen() {
             })}
           </div>
           <aside className="cart-total-card">
-            <div><span>Subtotal</span><strong>{formatRupees(subtotalMinor)}</strong></div>
-            <p>Delivery charges, taxes (if applicable), and final payment options will be confirmed when checkout is connected.</p>
+            <div><span>Bag subtotal</span><strong>{formatRupees(subtotalMinor)}</strong></div>
+            <p>Prices and stock refresh from the live catalogue. Items are not reserved in inventory until an order is accepted.</p>
             <button className="cart-checkout-button" type="button" disabled>Checkout is not available yet</button>
           </aside>
         </>

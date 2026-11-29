@@ -135,6 +135,8 @@ export default function AdminDashboard() {
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   const [products, setProducts] = useState<ProductRow[]>([]);
+  const [stockDrafts, setStockDrafts] = useState<Record<string, string>>({});
+  const [savingStockId, setSavingStockId] = useState<string | null>(null);
   const [categories, setCategories] = useState<CategoryRow[]>([]);
   const [orders, setOrders] = useState<OrderRow[]>([]);
   const [transactions, setTransactions] = useState<TransactionRow[]>([]);
@@ -635,6 +637,68 @@ export default function AdminDashboard() {
     }
   }
 
+  async function saveStockQuantity(product: ProductRow) {
+    const rawValue = (stockDrafts[product.$id] ?? String(product.stock_quantity ?? 0)).trim();
+    if (!/^\\d+$/.test(rawValue)) {
+      setError("Enter a whole stock quantity of zero or more.");
+      return;
+    }
+    const nextStock = Number(rawValue);
+    if (!Number.isSafeInteger(nextStock) || nextStock < 0) {
+      setError("Enter a valid stock quantity.");
+      return;
+    }
+    const previousStock = product.stock_quantity ?? 0;
+    if (nextStock === previousStock) return;
+
+    setSavingStockId(product.$id);
+    setError("");
+    setNotice("");
+    let privateRowUpdated = false;
+    try {
+      await tablesDB.updateRow({
+        databaseId: APPWRITE_DATABASE_ID,
+        tableId: "products",
+        rowId: product.$id,
+        data: { stock_quantity: nextStock },
+      });
+      privateRowUpdated = true;
+
+      if (product.status === "published") {
+        await tablesDB.updateRow({
+          databaseId: APPWRITE_DATABASE_ID,
+          tableId: APPWRITE_STOREFRONT_PRODUCTS_TABLE_ID,
+          rowId: product.$id,
+          data: { stock_quantity: nextStock },
+        });
+      }
+
+      setProducts((current) => current.map((item) =>
+        item.$id === product.$id ? { ...item, stock_quantity: nextStock } : item
+      ));
+      setStockDrafts((current) => ({ ...current, [product.$id]: String(nextStock) }));
+      setNotice("Inventory for “" + product.name + "” updated to " + nextStock + ". The storefront receives the change live.");
+    } catch (stockError) {
+      if (privateRowUpdated) {
+        try {
+          await tablesDB.updateRow({
+            databaseId: APPWRITE_DATABASE_ID,
+            tableId: "products",
+            rowId: product.$id,
+            data: { stock_quantity: previousStock },
+          });
+        } catch {
+          setError("Stock sync failed and the private catalogue rollback also failed. Check both product rows in Appwrite.");
+          setSavingStockId(null);
+          return;
+        }
+      }
+      setError(messageOf(stockError));
+    } finally {
+      setSavingStockId(null);
+    }
+  }
+
   async function toggleProductStatus(product: ProductRow) {
     const publish = product.status !== "published";
     setBusy(true);
@@ -928,7 +992,15 @@ export default function AdminDashboard() {
                           <div className="admin-product-thumb">
                             {product.image_file_ids?.[0] ? <img src={String(storage.getFilePreview({ bucketId: APPWRITE_PRODUCT_IMAGES_BUCKET_ID, fileId: product.image_file_ids[0], width: 100, height: 100 }))} alt="" /> : <Package size={22} />}
                           </div>
-                          <div className="admin-product-copy"><strong>{product.name}</strong><span>{formatRupees(product.price_minor)} · Stock {product.stock_quantity ?? 0}</span><small>{product.sku || product.slug}</small></div>
+                          <div className="admin-product-copy"><strong>{product.name}</strong><span>{formatRupees(product.price_minor)}</span><small>{product.sku || product.slug}</small></div>
+                          <div className="admin-stock-editor">
+                            <label htmlFor={"stock-" + product.$id}>Stock quantity</label>
+                            <div>
+                              <input id={"stock-" + product.$id} type="number" min="0" step="1" inputMode="numeric" value={stockDrafts[product.$id] ?? String(product.stock_quantity ?? 0)} onChange={(event) => setStockDrafts((current) => ({ ...current, [product.$id]: event.target.value }))} onPointerDown={(event) => event.stopPropagation()} aria-label={"Stock quantity for " + product.name} />
+                              <button type="button" onPointerDown={(event) => event.stopPropagation()} onClick={() => void saveStockQuantity(product)} disabled={busy || savingStockId === product.$id}>{savingStockId === product.$id ? "Saving…" : "Save"}</button>
+                            </div>
+                            <small>{product.status === "published" ? "Syncs to storefront live" : "Draft inventory"}</small>
+                          </div>
                           <div className="admin-product-actions">
                             <span className={"admin-status " + (product.status === "published" ? "is-live" : "is-draft")}>{product.status === "published" ? "Live" : "Draft"}</span>
                             <button type="button" onPointerDown={(event) => event.stopPropagation()} onClick={() => void toggleProductStatus(product)} disabled={busy}>{product.status === "published" ? "Unpublish" : "Publish"}</button>
