@@ -170,6 +170,7 @@ function ProductCard({ product, index }: { product: StoreProduct; index: number 
           quality: 85,
         }))
     : "";
+  const availability = getAvailability(product);
 
   return (
     <motion.article layout className="product-card"
@@ -184,7 +185,7 @@ function ProductCard({ product, index }: { product: StoreProduct; index: number 
           <span className="product-card__placeholder"><Package size={34} strokeWidth={1.5} /></span>
         )}
         {product.is_featured ? <span className="product-card__featured">Featured</span> : null}
-        {(() => { const availability = getAvailability(product); return <span className={"product-card__availability is-" + availability.state}><span />{availability.label}</span>; })()}
+        <span className={"product-card__availability is-" + availability.state}><span />{availability.label}</span>
       </div>
         <div className="product-card__copy">
         <h3>{product.name}</h3>
