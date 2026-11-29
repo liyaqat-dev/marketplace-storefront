@@ -8,7 +8,7 @@ import {
 } from "lucide-react";
 import {
   account, APPWRITE_ADMIN_TEAM_ID, APPWRITE_DATABASE_ID,
-  APPWRITE_PRODUCT_IMAGES_BUCKET_ID, storage, tablesDB, teams,
+  APPWRITE_PRODUCT_IMAGES_BUCKET_ID, APPWRITE_STOREFRONT_PRODUCTS_TABLE_ID, storage, tablesDB, teams,
 } from "@/lib/appwrite/client";
 
 type ProductRow = {
@@ -374,6 +374,7 @@ export default function AdminDashboard() {
     setError("");
     setNotice("");
     let uploadedFileId = "";
+    let createdProductId = "";
     try {
       if (productImage) {
         const allowed = ["image/jpeg", "image/png", "image/webp"];
@@ -406,13 +407,25 @@ export default function AdminDashboard() {
       if (productSku.trim()) data.sku = productSku.trim();
       if (productCategory) data.category_id = productCategory;
 
+      createdProductId = ID.unique();
       await tablesDB.createRow({
         databaseId: APPWRITE_DATABASE_ID,
         tableId: "products",
-        rowId: ID.unique(),
+        rowId: createdProductId,
         data,
         permissions: productPermissions(productStatus === "published"),
       });
+
+      if (productStatus === "published") {
+        const publicData = { ...data };
+        delete publicData.status;
+        await tablesDB.createRow({
+          databaseId: APPWRITE_DATABASE_ID,
+          tableId: APPWRITE_STOREFRONT_PRODUCTS_TABLE_ID,
+          rowId: createdProductId,
+          data: publicData,
+        });
+      }
 
       setProductName("");
       setProductSku("");
@@ -422,10 +435,30 @@ export default function AdminDashboard() {
       setProductCategory("");
       setProductImage(null);
       setProductStatus("draft");
-      setNotice(productStatus === "published" ? "Product published to the catalogue." : "Product saved as a draft.");
+      setNotice(productStatus === "published" ? "Product published to the storefront." : "Product saved as a private draft.");
       await loadData();
     } catch (createError) {
       setError(messageOf(createError));
+      if (createdProductId) {
+        try {
+          await tablesDB.deleteRow({
+            databaseId: APPWRITE_DATABASE_ID,
+            tableId: "products",
+            rowId: createdProductId,
+          });
+        } catch {
+          // Preserve the original save error if rollback is not allowed.
+        }
+        try {
+          await tablesDB.deleteRow({
+            databaseId: APPWRITE_DATABASE_ID,
+            tableId: APPWRITE_STOREFRONT_PRODUCTS_TABLE_ID,
+            rowId: createdProductId,
+          });
+        } catch {
+          // The public copy may not have been created.
+        }
+      }
       if (uploadedFileId) {
         try {
           await storage.deleteFile({
@@ -446,22 +479,66 @@ export default function AdminDashboard() {
     setBusy(true);
     setError("");
     setNotice("");
+    const publicData = {
+      name: product.name,
+      slug: product.slug,
+      sku: product.sku ?? null,
+      description: product.description ?? "",
+      category_id: product.category_id ?? null,
+      price_minor: product.price_minor,
+      compare_at_price_minor: product.compare_at_price_minor ?? null,
+      currency: "INR",
+      stock_quantity: product.stock_quantity ?? 0,
+      image_file_ids: product.image_file_ids ?? [],
+      is_featured: Boolean(product.is_featured),
+    };
     try {
-      await tablesDB.updateRow({
-        databaseId: APPWRITE_DATABASE_ID,
-        tableId: "products",
-        rowId: product.$id,
-        data: { status: publish ? "published" : "draft" },
-        permissions: productPermissions(publish),
-      });
-      for (const fileId of product.image_file_ids ?? []) {
-        await storage.updateFile({
-          bucketId: APPWRITE_PRODUCT_IMAGES_BUCKET_ID,
-          fileId,
-          permissions: imagePermissions(publish),
+      if (publish) {
+        await tablesDB.createRow({
+          databaseId: APPWRITE_DATABASE_ID,
+          tableId: APPWRITE_STOREFRONT_PRODUCTS_TABLE_ID,
+          rowId: product.$id,
+          data: publicData,
+        });
+      } else {
+        await tablesDB.deleteRow({
+          databaseId: APPWRITE_DATABASE_ID,
+          tableId: APPWRITE_STOREFRONT_PRODUCTS_TABLE_ID,
+          rowId: product.$id,
         });
       }
-      setNotice(publish ? "Product is now visible in the public catalogue." : "Product moved back to drafts.");
+
+      try {
+        await tablesDB.updateRow({
+          databaseId: APPWRITE_DATABASE_ID,
+          tableId: "products",
+          rowId: product.$id,
+          data: { status: publish ? "published" : "draft" },
+          permissions: productPermissions(publish),
+        });
+        for (const fileId of product.image_file_ids ?? []) {
+          await storage.updateFile({
+            bucketId: APPWRITE_PRODUCT_IMAGES_BUCKET_ID,
+            fileId,
+            permissions: imagePermissions(publish),
+          });
+        }
+      } catch (syncError) {
+        if (publish) {
+          try {
+            await tablesDB.deleteRow({
+              databaseId: APPWRITE_DATABASE_ID,
+              tableId: APPWRITE_STOREFRONT_PRODUCTS_TABLE_ID,
+              rowId: product.$id,
+            });
+          } catch {
+            // Keep the original update error visible.
+          }
+        }
+        throw syncError;
+      }
+
+      setNotice(publish ? "Product is now visible in the public storefront." : "Product unpublished and removed from the public storefront.");
       await loadData();
     } catch (updateError) {
       setError(messageOf(updateError));
