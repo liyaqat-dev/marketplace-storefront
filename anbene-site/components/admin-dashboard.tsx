@@ -142,7 +142,7 @@ export default function AdminDashboard() {
   const [deleteTarget, setDeleteTarget] = useState<ProductRow | null>(null);
   const [deletingProductId, setDeletingProductId] = useState<string | null>(null);
   const [holdingProductId, setHoldingProductId] = useState<string | null>(null);
-  const holdTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const holdTimerRef = useRef<number | null>(null);
   const holdOriginRef = useRef<{ x: number; y: number } | null>(null);
   const deleteCancelRef = useRef<HTMLButtonElement | null>(null);
   const deleteTriggerRef = useRef<HTMLElement | null>(null);
