@@ -65,6 +65,7 @@ function ProductTile({ product }: { product: Product }) {
       <div className="product-related-card__copy">
         <strong>{product.name}</strong>
         <span>{formatRupees(product.price_minor)}</span>
+        {(() => { const quantity = typeof product.stock_quantity === "number" && Number.isFinite(product.stock_quantity) ? Math.max(0, Math.floor(product.stock_quantity)) : null; const label = quantity === null ? "Stock unconfirmed" : quantity === 0 ? "Out of stock" : quantity <= 5 ? "Only " + quantity + " left" : "In stock"; const state = quantity === null ? "unknown" : quantity === 0 ? "unavailable" : quantity <= 5 ? "low" : "available"; return <span className={"product-card__availability is-" + state}><span />{label}</span>; })()}
         <small>View product <ArrowRight size={12} /></small>
       </div>
     </Link>
@@ -440,7 +441,7 @@ export default function ProductDetailScreen() {
           </div>
           {hasDiscount ? <p className="product-detail-savings">You save {formatRupees(comparePrice - price)}</p> : null}
 
-          <div className={"product-stock-status" + (unavailable ? " is-unavailable" : "")}>
+          <div className={"product-stock-status" + (unavailable ? " is-unavailable" : stock !== null && stock <= 5 ? " is-low" : "")}>
             <span className="product-stock-dot" />
             <strong>{stockLabel}</strong>
             <span className={"product-stock-live" + (stockSync === "live" ? " is-live" : "")}>

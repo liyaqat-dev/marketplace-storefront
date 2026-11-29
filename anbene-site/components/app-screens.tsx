@@ -74,22 +74,85 @@ function usePublishedProducts() {
 
   useEffect(() => {
     let active = true;
-    setLoading(true);
-    void tablesDB.listRows({
-      databaseId: APPWRITE_DATABASE_ID,
-      tableId: APPWRITE_STOREFRONT_PRODUCTS_TABLE_ID,
-      queries: [Query.orderDesc("$createdAt"), Query.limit(100)],
-    }).then((result) => {
-      if (active) setProducts(result.rows as unknown as StoreProduct[]);
-    }).catch(() => {
-      if (active) setFailed(true);
-    }).finally(() => {
-      if (active) setLoading(false);
+    let unsubscribe: (() => void) | null = null;
+
+    const refreshCatalogue = async () => {
+      const result = await tablesDB.listRows({
+        databaseId: APPWRITE_DATABASE_ID,
+        tableId: APPWRITE_STOREFRONT_PRODUCTS_TABLE_ID,
+        queries: [Query.orderDesc("$createdAt"), Query.limit(100)],
+        ttl: 0,
+      });
+      if (!active) return;
+      setProducts(result.rows as unknown as StoreProduct[]);
+      setFailed(false);
+      setLoading(false);
+    };
+
+    void refreshCatalogue().catch(() => {
+      if (!active) return;
+      setFailed(true);
+      setLoading(false);
     });
-    return () => { active = false; };
+
+    void realtime.subscribe(
+      Channel.tablesdb(APPWRITE_DATABASE_ID).table(APPWRITE_STOREFRONT_PRODUCTS_TABLE_ID).row(),
+      (event) => {
+        const raw = event.payload as StoreProduct & { data?: Partial<StoreProduct> };
+        const row = raw?.data ? { ...raw, ...raw.data } : raw;
+        if (!row?.$id) {
+          void refreshCatalogue().catch(() => undefined);
+          return;
+        }
+
+        if (event.events.some((name) => name.endsWith(".delete"))) {
+          setProducts((current) => current.filter((item) => item.$id !== row.$id));
+          return;
+        }
+
+        setProducts((current) => {
+          const exists = current.some((item) => item.$id === row.$id);
+          if (!exists) return [row, ...current];
+          return current.map((item) => item.$id === row.$id ? { ...item, ...row } : item);
+        });
+      },
+    ).then((subscription) => {
+      if (!active) {
+        subscription.unsubscribe();
+        return;
+      }
+      unsubscribe = () => subscription.unsubscribe();
+      // Reconcile once the realtime channel is active, closing the initial load gap.
+      void refreshCatalogue().catch(() => undefined);
+    }).catch(() => {
+      // The regular refresh below keeps stock labels correct if realtime is unavailable.
+    });
+
+    const refreshTimer = setInterval(() => {
+      void refreshCatalogue().catch(() => {
+        // Preserve the last known catalogue during a brief network interruption.
+      });
+    }, 30000);
+
+    return () => {
+      active = false;
+      if (unsubscribe) unsubscribe();
+      clearInterval(refreshTimer);
+    };
   }, []);
 
   return { products, loading, failed };
+}
+
+function getAvailability(product: StoreProduct) {
+  const quantity = typeof product.stock_quantity === "number" && Number.isFinite(product.stock_quantity)
+    ? Math.max(0, Math.floor(product.stock_quantity))
+    : null;
+
+  if (quantity === null) return { label: "Stock unconfirmed", state: "unknown" as const, quantity };
+  if (quantity === 0) return { label: "Out of stock", state: "unavailable" as const, quantity };
+  if (quantity <= 5) return { label: "Only " + quantity + " left", state: "low" as const, quantity };
+  return { label: "In stock", state: "available" as const, quantity };
 }
 
 function ProductCard({ product, index }: { product: StoreProduct; index: number }) {
@@ -121,6 +184,7 @@ function ProductCard({ product, index }: { product: StoreProduct; index: number 
           <span className="product-card__placeholder"><Package size={34} strokeWidth={1.5} /></span>
         )}
         {product.is_featured ? <span className="product-card__featured">Featured</span> : null}
+        {(() => { const availability = getAvailability(product); return <span className={"product-card__availability is-" + availability.state}><span />{availability.label}</span>; })()}
       </div>
         <div className="product-card__copy">
         <h3>{product.name}</h3>
