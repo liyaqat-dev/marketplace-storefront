@@ -365,17 +365,19 @@ export function CartScreen() {
       });
     };
 
-    void tablesDB.listRows({
-      databaseId: APPWRITE_DATABASE_ID,
-      tableId: APPWRITE_STOREFRONT_PRODUCTS_TABLE_ID,
-      queries: [Query.limit(100)],
-      ttl: 0,
-    }).then((result) => {
-      if (!active) return;
-      (result.rows as unknown as StoreProduct[]).forEach((row) => syncRow(row));
-    }).catch(() => {
-      // The saved bag remains visible while the live catalogue is temporarily unavailable.
-    });
+    void Promise.all(cartProductIds.split(",").filter(Boolean).map(async (productId) => {
+      try {
+        const row = await tablesDB.getRow({
+          databaseId: APPWRITE_DATABASE_ID,
+          tableId: APPWRITE_STOREFRONT_PRODUCTS_TABLE_ID,
+          rowId: productId,
+        });
+        if (active) syncRow(row);
+      } catch {
+        // A product removed or unpublished since it was added is no longer available.
+        if (active) syncProduct({ $id: productId, stock_quantity: 0 });
+      }
+    }));
 
     void realtime.subscribe(
       Channel.tablesdb(APPWRITE_DATABASE_ID).table(APPWRITE_STOREFRONT_PRODUCTS_TABLE_ID).row(),

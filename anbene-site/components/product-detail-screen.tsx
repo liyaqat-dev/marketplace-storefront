@@ -329,10 +329,12 @@ export default function ProductDetailScreen() {
   }
 
   async function shareProduct() {
+    const currentProduct = product;
+    if (!currentProduct) return;
     const url = window.location.href;
     try {
       if (navigator.share) {
-        await navigator.share({ title: product.name, text: product.name + " at ANBENE", url });
+        await navigator.share({ title: currentProduct.name, text: currentProduct.name + " at ANBENE", url });
         setShareMessage("Share options opened.");
       } else if (navigator.clipboard?.writeText) {
         await navigator.clipboard.writeText(url);
