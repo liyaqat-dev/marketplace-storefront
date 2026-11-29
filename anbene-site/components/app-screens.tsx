@@ -94,14 +94,17 @@ function usePublishedProducts() {
 function ProductCard({ product, index }: { product: StoreProduct; index: number }) {
   const reduceMotion = useReducedMotion();
   const imageId = product.image_file_ids?.[0];
+  const [imageMode, setImageMode] = useState<"preview" | "original" | "failed">("preview");
   const imageUrl = imageId
-    ? String(storage.getFilePreview({
-        bucketId: APPWRITE_PRODUCT_IMAGES_BUCKET_ID,
-        fileId: imageId,
-        width: 520,
-        height: 520,
-        quality: 85,
-      }))
+    ? imageMode === "original"
+      ? String(storage.getFileView({ bucketId: APPWRITE_PRODUCT_IMAGES_BUCKET_ID, fileId: imageId }))
+      : String(storage.getFilePreview({
+          bucketId: APPWRITE_PRODUCT_IMAGES_BUCKET_ID,
+          fileId: imageId,
+          width: 520,
+          height: 520,
+          quality: 85,
+        }))
     : "";
 
   return (
@@ -112,7 +115,7 @@ function ProductCard({ product, index }: { product: StoreProduct; index: number 
       whileTap={reduceMotion ? undefined : { scale: 0.985 }}
       transition={{ duration: reduceMotion ? 0 : 0.26, delay: reduceMotion ? 0 : Math.min(index * 0.025, 0.16), ease: [0.22, 1, 0.36, 1] }}>
       <div className="product-card__media">
-        {imageUrl ? <img src={imageUrl} alt={product.name} loading="lazy" decoding="async" /> : (
+        {imageUrl && imageMode !== "failed" ? <img src={imageUrl} alt={product.name} loading="lazy" decoding="async" onError={() => setImageMode((mode) => mode === "preview" ? "original" : "failed")} /> : (
           <span className="product-card__placeholder"><Package size={34} strokeWidth={1.5} /></span>
         )}
         {product.is_featured ? <span className="product-card__featured">Featured</span> : null}
