@@ -1,15 +1,18 @@
 "use client";
 
+import { useEffect, useState } from "react";
+import { Query } from "appwrite";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { motion } from "motion/react";
 import type { LucideIcon } from "lucide-react";
 import {
-  ArrowRight, Bell, BookOpen, Check, ChevronRight, CircleHelp, Footprints,
-  Grid2X2, Heart, House, Package, Search, ShieldCheck, Shirt, ShoppingBag,
-  Smartphone, Sparkles, Sofa, UserRound,
+  ArrowRight, Bell, BookOpen, Check, ChevronRight, CircleHelp, CupSoda, Fish,
+  Grid2X2, Heart, House, Package, Search, ShieldCheck, ShoppingBag,
+  ShoppingBasket, Sparkles, UserRound,
 } from "lucide-react";
 import { useAppSearch } from "@/components/app-shell";
+import { APPWRITE_DATABASE_ID, tablesDB } from "@/lib/appwrite/client";
 
 type Category = {
   name: string;
@@ -18,14 +21,54 @@ type Category = {
   tone: string;
 };
 
-const categories: Category[] = [
-  { name: "Fashion", detail: "Clothing and accessories", icon: Shirt, tone: "peach" },
-  { name: "Electronics", detail: "Everyday technology", icon: Smartphone, tone: "lavender" },
-  { name: "Home & Living", detail: "Make space feel yours", icon: Sofa, tone: "sage" },
-  { name: "Beauty", detail: "Personal care essentials", icon: Sparkles, tone: "rose" },
-  { name: "Sports", detail: "Move at your own pace", icon: Footprints, tone: "blue" },
-  { name: "Books & More", detail: "Ideas for every day", icon: BookOpen, tone: "sand" },
+const defaultCategories: Category[] = [
+  { name: "Cleaning Products", detail: "Household cleaning essentials", icon: Sparkles, tone: "peach" },
+  { name: "Grocery", detail: "Everyday grocery essentials", icon: ShoppingBasket, tone: "lavender" },
+  { name: "Stationery", detail: "School and office supplies", icon: BookOpen, tone: "sage" },
+  { name: "Sweets & Candy", detail: "Sweets, chocolates and treats", icon: Heart, tone: "rose" },
+  { name: "Vegetables, Fruits & Fish", detail: "Fresh market essentials", icon: Fish, tone: "blue" },
+  { name: "Cool Drinks", detail: "Drinks and refreshments", icon: CupSoda, tone: "sand" },
 ];
+
+const categoryIcons: Record<string, LucideIcon> = {
+  "cleaning-products": Sparkles,
+  grocery: ShoppingBasket,
+  stationery: BookOpen,
+  "sweets-candy": Heart,
+  "vegetables-fruits-fish": Fish,
+  "cool-drinks": CupSoda,
+};
+
+function useStoreCategories() {
+  const [items, setItems] = useState<Category[]>(defaultCategories);
+
+  useEffect(() => {
+    let active = true;
+    void tablesDB.listRows({
+      databaseId: APPWRITE_DATABASE_ID,
+      tableId: "categories",
+      queries: [Query.equal("is_active", [true]), Query.orderAsc("sort_order"), Query.limit(50)],
+    }).then((result) => {
+      if (!active || result.rows.length === 0) return;
+      const liveCategories = result.rows.map((row) => {
+        const item = row as unknown as { name: string; slug: string; description?: string };
+        const fallback = defaultCategories.find((category) => category.name === item.name);
+        return {
+          name: item.name,
+          detail: item.description || fallback?.detail || "Explore this department",
+          icon: categoryIcons[item.slug] ?? Package,
+          tone: fallback?.tone ?? "sand",
+        };
+      });
+      setItems(liveCategories);
+    }).catch(() => {
+      // Keep the client-approved category list visible if Appwrite is temporarily unavailable.
+    });
+    return () => { active = false; };
+  }, []);
+
+  return items;
+}
 
 function ScreenHeading({ eyebrow, title, description }: {
   eyebrow: string;
@@ -87,6 +130,7 @@ function CategoryCard({ item, index, onSelect }: {
 }
 
 export function HomeScreen() {
+  const categories = useStoreCategories();
   return (
     <div className="screen screen-home">
       <section className="home-hero">
@@ -142,6 +186,7 @@ export function HomeScreen() {
 }
 
 export function CategoriesScreen() {
+  const categories = useStoreCategories();
   const router = useRouter();
   const { setQuery } = useAppSearch();
 
