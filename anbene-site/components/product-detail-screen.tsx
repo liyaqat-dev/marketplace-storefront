@@ -172,7 +172,7 @@ export default function ProductDetailScreen() {
   const unavailable = stock !== null && stock === 0;
 
   function addToBag() {
-    if (unavailable) return;
+    if (!product || unavailable) return;
     addItem(product, quantity);
     setAdded(true);
   }
