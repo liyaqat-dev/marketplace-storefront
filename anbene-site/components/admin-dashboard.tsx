@@ -3,8 +3,8 @@
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { ID, Permission, Query, Role } from "appwrite";
 import {
-  AlertCircle, ArrowLeft, CheckCircle2, Eye, EyeOff, LayoutDashboard,
-  LoaderCircle, LogOut, Package, Plus, Search, ShieldCheck, Tags, Upload,
+  AlertCircle, ArrowLeft, CheckCircle2, Eye, EyeOff, Filter, History, LayoutDashboard,
+  LoaderCircle, LogOut, Mail, Package, Plus, Receipt, Search, ShieldCheck, Tags, Upload, Users,
 } from "lucide-react";
 import {
   account, APPWRITE_ADMIN_TEAM_ID, APPWRITE_DATABASE_ID,
@@ -39,13 +39,36 @@ type CategoryRow = {
 type OrderRow = {
   $id: string;
   $createdAt?: string;
+  customer_user_id?: string;
   status?: string;
   payment_status?: string;
   total_minor?: number;
   currency?: string;
 };
 
-type Tab = "overview" | "products" | "categories" | "orders";
+type TransactionRow = {
+  $id: string;
+  $createdAt?: string;
+  order_id: string;
+  provider?: string;
+  provider_transaction_id?: string;
+  amount_minor: number;
+  currency?: string;
+  status: string;
+  payment_method?: string;
+  created_at?: string;
+};
+
+type TeamMember = {
+  $id: string;
+  userId: string;
+  userName?: string;
+  userEmail?: string;
+  roles: string[];
+  confirm?: boolean;
+};
+
+type Tab = "overview" | "products" | "categories" | "orders" | "transactions" | "team";
 
 function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : "Something went wrong. Please try again.";
@@ -105,7 +128,15 @@ export default function AdminDashboard() {
   const [products, setProducts] = useState<ProductRow[]>([]);
   const [categories, setCategories] = useState<CategoryRow[]>([]);
   const [orders, setOrders] = useState<OrderRow[]>([]);
+  const [transactions, setTransactions] = useState<TransactionRow[]>([]);
+  const [members, setMembers] = useState<TeamMember[]>([]);
   const [search, setSearch] = useState("");
+  const [orderSearch, setOrderSearch] = useState("");
+  const [orderStatusFilter, setOrderStatusFilter] = useState("all");
+  const [paymentStatusFilter, setPaymentStatusFilter] = useState("all");
+  const [transactionSearch, setTransactionSearch] = useState("");
+  const [transactionStatusFilter, setTransactionStatusFilter] = useState("all");
+  const [inviteEmail, setInviteEmail] = useState("");
 
   const [productName, setProductName] = useState("");
   const [productSku, setProductSku] = useState("");
@@ -123,7 +154,7 @@ export default function AdminDashboard() {
     setLoadingData(true);
     setError("");
     try {
-      const [productResult, categoryResult, orderResult] = await Promise.all([
+      const [productResult, categoryResult, orderResult, transactionResult] = await Promise.all([
         tablesDB.listRows({
           databaseId: APPWRITE_DATABASE_ID,
           tableId: "products",
@@ -137,17 +168,31 @@ export default function AdminDashboard() {
         tablesDB.listRows({
           databaseId: APPWRITE_DATABASE_ID,
           tableId: "orders",
-          queries: [Query.orderDesc("$createdAt"), Query.limit(100)],
+          queries: [Query.orderDesc("$createdAt"), Query.limit(200)],
+        }),
+        tablesDB.listRows({
+          databaseId: APPWRITE_DATABASE_ID,
+          tableId: "transactions",
+          queries: [Query.orderDesc("$createdAt"), Query.limit(200)],
         }),
       ]);
       setProducts(productResult.rows as unknown as ProductRow[]);
       setCategories(categoryResult.rows as unknown as CategoryRow[]);
       setOrders(orderResult.rows as unknown as OrderRow[]);
+      setTransactions(transactionResult.rows as unknown as TransactionRow[]);
     } catch (loadError) {
       setError(messageOf(loadError));
     } finally {
       setLoadingData(false);
     }
+  }, []);
+
+  const loadTeam = useCallback(async () => {
+    const result = await teams.listMemberships({
+      teamId: APPWRITE_ADMIN_TEAM_ID,
+      queries: [Query.orderDesc("$createdAt"), Query.limit(100)],
+    });
+    setMembers(result.memberships as unknown as TeamMember[]);
   }, []);
 
   const checkAdminSession = useCallback(async () => {
@@ -160,11 +205,13 @@ export default function AdminDashboard() {
         teamId: APPWRITE_ADMIN_TEAM_ID,
         queries: [Query.limit(100)],
       });
-      const canManage = membershipResult.memberships.some((membership) =>
-        membership.roles.includes("owner"),
+      // Check this signed-in user's membership, not whether somebody else owns the team.
+      const ownMembership = membershipResult.memberships.find((membership) =>
+        membership.userId === user.$id && membership.confirm && membership.roles.includes("owner"),
       );
+      const canManage = Boolean(ownMembership);
       setAuthorized(canManage);
-      if (canManage) await loadData();
+      if (canManage) await Promise.all([loadData(), loadTeam()]);
     } catch {
       setSignedIn(false);
       setAuthorized(false);
@@ -172,7 +219,7 @@ export default function AdminDashboard() {
     } finally {
       setChecking(false);
     }
-  }, [loadData]);
+  }, [loadData, loadTeam]);
 
   useEffect(() => {
     void checkAdminSession();
@@ -185,6 +232,42 @@ export default function AdminDashboard() {
       [item.name, item.slug, item.sku ?? ""].some((value) => value.toLowerCase().includes(term)),
     );
   }, [products, search]);
+
+  const orderStatuses = useMemo(
+    () => Array.from(new Set(orders.map((order) => order.status).filter((value): value is string => Boolean(value)))),
+    [orders],
+  );
+  const paymentStatuses = useMemo(
+    () => Array.from(new Set(orders.map((order) => order.payment_status).filter((value): value is string => Boolean(value)))),
+    [orders],
+  );
+  const transactionStatuses = useMemo(
+    () => Array.from(new Set(transactions.map((transaction) => transaction.status).filter(Boolean))),
+    [transactions],
+  );
+
+  const filteredOrders = useMemo(() => {
+    const term = orderSearch.trim().toLowerCase();
+    return orders.filter((order) => {
+      const matchesSearch = !term || [order.$id, order.customer_user_id ?? ""].some((value) => value.toLowerCase().includes(term));
+      const matchesStatus = orderStatusFilter === "all" || order.status === orderStatusFilter;
+      const matchesPayment = paymentStatusFilter === "all" || order.payment_status === paymentStatusFilter;
+      return matchesSearch && matchesStatus && matchesPayment;
+    });
+  }, [orders, orderSearch, orderStatusFilter, paymentStatusFilter]);
+
+  const filteredTransactions = useMemo(() => {
+    const term = transactionSearch.trim().toLowerCase();
+    return transactions.filter((transaction) => {
+      const matchesSearch = !term || [
+        transaction.$id,
+        transaction.order_id,
+        transaction.provider ?? "",
+        transaction.provider_transaction_id ?? "",
+      ].some((value) => value.toLowerCase().includes(term));
+      return matchesSearch && (transactionStatusFilter === "all" || transaction.status === transactionStatusFilter);
+    });
+  }, [transactions, transactionSearch, transactionStatusFilter]);
 
   async function handleLogin(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -242,6 +325,31 @@ export default function AdminDashboard() {
       await loadData();
     } catch (createError) {
       setError(messageOf(createError));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function inviteOwner(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const targetEmail = inviteEmail.trim();
+    if (!targetEmail) return;
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      const basePath = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
+      await teams.createMembership({
+        teamId: APPWRITE_ADMIN_TEAM_ID,
+        roles: ["owner"],
+        email: targetEmail,
+        url: `${window.location.origin}${basePath}/admin/invitation/`,
+      });
+      setInviteEmail("");
+      setNotice(`An owner invitation has been sent to ${targetEmail}. They must accept the Appwrite email before signing in.`);
+      await loadTeam();
+    } catch (inviteError) {
+      setError(messageOf(inviteError));
     } finally {
       setBusy(false);
     }
@@ -363,7 +471,8 @@ export default function AdminDashboard() {
     drafts: products.filter((product) => product.status !== "published").length,
     categories: categories.length,
     orders: orders.length,
-  }), [products, categories, orders]);
+    transactions: transactions.length,
+  }), [products, categories, orders, transactions]);
 
   if (checking) {
     return (
@@ -412,7 +521,7 @@ export default function AdminDashboard() {
           <div className="admin-brand-mark"><img src="../brand/anbene-mark.svg" alt="ANBENE" /></div>
           <p className="admin-eyebrow">ACCESS RESTRICTED</p>
           <h1>Admin access required</h1>
-          <p className="admin-muted">You are signed in as {userEmail}, but this account is not an owner of the ANBENE Admins team. Ask a project owner to add this account to that team, then sign in again.</p>
+          <p className="admin-muted">You are signed in as {userEmail}, but this account is not an active owner of the ANBENE Admins team. In Appwrite Console, open this project, go to Auth → Users, create or select the account that should manage ANBENE, then open Teams → ANBENE Admins and invite that account with the <strong>owner</strong> role. Accept the invitation email and sign in again.</p>
           <button className="admin-primary-button" onClick={() => void handleLogout()} disabled={busy}>
             <LogOut size={17} /> Sign out
           </button>
@@ -443,6 +552,8 @@ export default function AdminDashboard() {
             ["products", "Products", Package],
             ["categories", "Categories", Tags],
             ["orders", "Orders", Search],
+            ["transactions", "Transactions", Receipt],
+            ["team", "Team access", Users],
           ] as const).map(([key, label, Icon]) => (
             <button key={key} type="button" className={"admin-nav-item" + (tab === key ? " is-active" : "")} onClick={() => { setTab(key); setError(""); setNotice(""); }}>
               <Icon size={18} /> {label}
@@ -462,6 +573,8 @@ export default function AdminDashboard() {
               ["products", "Products"],
               ["categories", "Categories"],
               ["orders", "Orders"],
+              ["transactions", "Transactions"],
+              ["team", "Team"],
             ] as const).map(([key, label]) => (
               <button key={key} type="button" className={tab === key ? "is-active" : ""} onClick={() => { setTab(key); setError(""); setNotice(""); }}>{label}</button>
             ))}
@@ -470,7 +583,7 @@ export default function AdminDashboard() {
           <div className="admin-heading-row">
             <div>
               <p className="admin-eyebrow">STORE CONTROL CENTRE</p>
-              <h1>{tab === "overview" ? "Overview" : tab === "products" ? "Products" : tab === "categories" ? "Categories" : "Orders"}</h1>
+              <h1>{tab === "overview" ? "Overview" : tab === "products" ? "Products" : tab === "categories" ? "Categories" : tab === "orders" ? "Orders" : tab === "transactions" ? "Transaction history" : "Team access"}</h1>
             </div>
             <button className="admin-refresh-button" type="button" onClick={() => void loadData()} disabled={loadingData}>
               {loadingData ? <LoaderCircle className="admin-spin" size={16} /> : null} Refresh
@@ -495,6 +608,7 @@ export default function AdminDashboard() {
                 <article className="admin-stat-card"><span>Published</span><strong>{counts.published}</strong><small>Visible in the public catalogue</small></article>
                 <article className="admin-stat-card"><span>Drafts</span><strong>{counts.drafts}</strong><small>Not visible to shoppers</small></article>
                 <article className="admin-stat-card"><span>Categories</span><strong>{counts.categories}</strong><small>Store departments</small></article>
+                <article className="admin-stat-card"><span>Transactions</span><strong>{counts.transactions}</strong><small>Recorded payment events</small></article>
               </div>
               <div className="admin-panel admin-quick-panel">
                 <div><p className="admin-eyebrow">QUICK ACTION</p><h2>Build your catalogue</h2><p>Add an actual product with its price, stock and product photo. New products start as drafts unless you choose to publish them.</p></div>
@@ -588,11 +702,53 @@ export default function AdminDashboard() {
           {tab === "orders" ? (
             <section className="admin-panel">
               <p className="admin-eyebrow">FULFILMENT</p>
-              <h2>Orders</h2>
-              <div className="admin-empty"><Package size={28} /><strong>{orders.length === 0 ? "No orders yet" : "Order records are available"}</strong><span>{orders.length === 0 ? "Orders will appear after a secure checkout and server-side payment flow are implemented." : "Order records are stored in Appwrite. Payment verification and customer order access still need to be implemented before launch."}</span></div>
-              {orders.length > 0 ? <div className="admin-order-list">{orders.map((order) => <article className="admin-order-row" key={order.$id}><span><strong>{order.$id.slice(0, 10)}</strong><small>{order.$createdAt ? new Date(order.$createdAt).toLocaleDateString("en-IN") : "Date unavailable"}</small></span><span>{order.status ?? "Pending"}</span><strong>{formatRupees(order.total_minor ?? 0)}</strong></article>)}</div> : null}
+              <h2>Orders ({orders.length})</h2>
+              <div className="admin-filter-row">
+                <label className="admin-search-box"><Search size={17} /><input aria-label="Search orders" value={orderSearch} onChange={(event) => setOrderSearch(event.target.value)} placeholder="Search order ID or customer…" /></label>
+                <label className="admin-filter-control"><span>Order status</span><select value={orderStatusFilter} onChange={(event) => setOrderStatusFilter(event.target.value)}><option value="all">All statuses</option>{orderStatuses.map((status) => <option key={status} value={status}>{status}</option>)}</select></label>
+                <label className="admin-filter-control"><span>Payment status</span><select value={paymentStatusFilter} onChange={(event) => setPaymentStatusFilter(event.target.value)}><option value="all">All payments</option>{paymentStatuses.map((status) => <option key={status} value={status}>{status}</option>)}</select></label>
+              </div>
+              {orders.length === 0 ? <div className="admin-empty"><Package size={28} /><strong>No orders yet</strong><span>Orders will appear after secure checkout and a server-side order flow are implemented.</span></div> : filteredOrders.length === 0 ? <div className="admin-empty"><Filter size={28} /><strong>No matching orders</strong><span>Change or clear the filters to see more orders.</span></div> : (
+                <div className="admin-order-list">{filteredOrders.map((order) => <article className="admin-order-row" key={order.$id}><span><strong>{order.$id.slice(0, 10)}</strong><small>{order.$createdAt ? new Date(order.$createdAt).toLocaleDateString("en-IN") : "Date unavailable"} · {order.customer_user_id ?? "Customer not linked"}</small></span><span>{order.status ?? "Pending"} / {order.payment_status ?? "Payment pending"}</span><strong>{formatRupees(order.total_minor ?? 0)}</strong></article>)}</div>
+              )}
             </section>
           ) : null}
+          {tab === "transactions" ? (
+            <section className="admin-panel">
+              <p className="admin-eyebrow">PAYMENT RECORDS</p>
+              <div className="admin-list-heading"><h2>Transaction history ({transactions.length})</h2><span className="admin-list-count">Read only</span></div>
+              <div className="admin-filter-row">
+                <label className="admin-search-box"><Search size={17} /><input aria-label="Search transactions" value={transactionSearch} onChange={(event) => setTransactionSearch(event.target.value)} placeholder="Search order, provider or transaction ID…" /></label>
+                <label className="admin-filter-control"><span>Transaction status</span><select value={transactionStatusFilter} onChange={(event) => setTransactionStatusFilter(event.target.value)}><option value="all">All statuses</option>{transactionStatuses.map((status) => <option key={status} value={status}>{status}</option>)}</select></label>
+              </div>
+              {transactions.length === 0 ? <div className="admin-empty"><History size={28} /><strong>No transactions recorded</strong><span>This history is ready for verified payment records. It will populate after checkout and the payment provider's server-side verification/webhook are connected. No sample transactions are shown.</span></div> : filteredTransactions.length === 0 ? <div className="admin-empty"><Filter size={28} /><strong>No matching transactions</strong><span>Try another search or status filter.</span></div> : (
+                <div className="admin-transaction-list">{filteredTransactions.map((transaction) => <article className="admin-transaction-row" key={transaction.$id}><span className="admin-transaction-icon"><Receipt size={18} /></span><span className="admin-transaction-copy"><strong>{transaction.provider_transaction_id || transaction.$id.slice(0, 12)}</strong><small>Order {transaction.order_id} · {transaction.provider || "Payment provider not specified"} · {transaction.payment_method || "Method not specified"}</small><small>{transaction.created_at || transaction.$createdAt ? new Date(transaction.created_at || transaction.$createdAt || "").toLocaleString("en-IN") : "Date unavailable"}</small></span><span className="admin-transaction-total"><strong>{formatRupees(transaction.amount_minor || 0)}</strong><small>{transaction.status}</small></span></article>)}</div>
+              )}
+              <p className="admin-security-caption"><ShieldCheck size={15} /> Transaction records are read-only here. They should be created only after payment verification on a trusted server.</p>
+            </section>
+          ) : null}
+
+          {tab === "team" ? (
+            <div className="admin-two-column">
+              <section className="admin-panel">
+                <p className="admin-eyebrow">STORE OWNERSHIP</p>
+                <h2>Invite a store owner</h2>
+                <p className="admin-muted">Invite the client or another trusted owner using their email address. They will receive an Appwrite invitation and must accept it before they can sign in. Only an existing team owner can send invitations.</p>
+                <form className="admin-form" onSubmit={inviteOwner}>
+                  <label htmlFor="owner-invite-email">Owner email address</label>
+                  <input id="owner-invite-email" type="email" autoComplete="email" value={inviteEmail} onChange={(event) => setInviteEmail(event.target.value)} placeholder="client@example.com" required />
+                  <button className="admin-primary-button" type="submit" disabled={busy}><Mail size={17} />{busy ? "Sending invitation…" : "Invite as owner"}</button>
+                </form>
+              </section>
+              <section className="admin-panel">
+                <div className="admin-list-heading"><div><p className="admin-eyebrow">ANBENE ADMINS</p><h2>Team members ({members.length})</h2></div><button type="button" className="admin-refresh-button" onClick={() => void loadTeam()}>Refresh</button></div>
+                {members.length === 0 ? <div className="admin-empty"><Users size={28} /><strong>No team members yet</strong><span>The first owner must be added in Appwrite Console under Teams → ANBENE Admins.</span></div> : (
+                  <div className="admin-member-list">{members.map((member) => <article className="admin-member-row" key={member.$id}><span className="admin-member-avatar"><Users size={18} /></span><span><strong>{member.userName || member.userEmail || member.userId}</strong><small>{member.userEmail || member.userId}</small></span><span className={member.confirm ? "admin-status is-live" : "admin-status is-draft"}>{member.confirm ? "Active" : "Invited"}</span></article>)}</div>
+                )}
+              </section>
+            </div>
+          ) : null}
+
         </section>
       </div>
     </main>
