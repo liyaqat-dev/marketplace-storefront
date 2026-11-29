@@ -91,7 +91,8 @@ function usePublishedProducts() {
   return { products, loading, failed };
 }
 
-function ProductCard({ product }: { product: StoreProduct }) {
+function ProductCard({ product, index }: { product: StoreProduct; index: number }) {
+  const reduceMotion = useReducedMotion();
   const imageId = product.image_file_ids?.[0];
   const imageUrl = imageId
     ? String(storage.getFilePreview({
@@ -104,9 +105,14 @@ function ProductCard({ product }: { product: StoreProduct }) {
     : "";
 
   return (
-    <article className="product-card">
+    <motion.article layout className="product-card"
+      initial={reduceMotion ? false : { opacity: 0, y: 12, scale: 0.99 }}
+      animate={{ opacity: 1, y: 0, scale: 1 }}
+      whileHover={reduceMotion ? undefined : { y: -3, boxShadow: "0 12px 28px rgba(27, 23, 18, 0.09)" }}
+      whileTap={reduceMotion ? undefined : { scale: 0.985 }}
+      transition={{ duration: reduceMotion ? 0 : 0.26, delay: reduceMotion ? 0 : Math.min(index * 0.025, 0.16), ease: [0.22, 1, 0.36, 1] }}>
       <div className="product-card__media">
-        {imageUrl ? <img src={imageUrl} alt={product.name} loading="lazy" /> : (
+        {imageUrl ? <img src={imageUrl} alt={product.name} loading="lazy" decoding="async" /> : (
           <span className="product-card__placeholder"><Package size={34} strokeWidth={1.5} /></span>
         )}
         {product.is_featured ? <span className="product-card__featured">Featured</span> : null}
@@ -116,12 +122,12 @@ function ProductCard({ product }: { product: StoreProduct }) {
         <strong>{formatRupees(product.price_minor)}</strong>
         {product.description ? <p>{product.description}</p> : null}
       </div>
-    </article>
+    </motion.article>
   );
 }
 
 function ProductGrid({ products }: { products: StoreProduct[] }) {
-  return <div className="product-grid">{products.map((product) => <ProductCard key={product.$id} product={product} />)}</div>;
+  return <div className="product-grid">{products.map((product, index) => <ProductCard key={product.$id} product={product} index={index} />)}</div>;
 }
 
 function useStoreCategories() {
@@ -160,12 +166,16 @@ function ScreenHeading({ eyebrow, title, description }: {
   title: string;
   description: string;
 }) {
+  const reduceMotion = useReducedMotion();
   return (
-    <header className="screen-heading">
+    <motion.header className="screen-heading"
+      initial={reduceMotion ? false : { opacity: 0, y: 8 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: reduceMotion ? 0 : 0.24, ease: [0.22, 1, 0.36, 1] }}>
       <p className="eyebrow">{eyebrow}</p>
       <h1>{title}</h1>
       <p className="screen-description">{description}</p>
-    </header>
+    </motion.header>
   );
 }
 
@@ -177,14 +187,18 @@ function EmptyState({ icon: Icon, eyebrow, title, description, action, href }: {
   action: string;
   href: string;
 }) {
+  const reduceMotion = useReducedMotion();
   return (
-    <section className="empty-state">
+    <motion.section className="empty-state"
+      initial={reduceMotion ? false : { opacity: 0, y: 10 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: reduceMotion ? 0 : 0.25 }}>
       <div className="empty-state__icon"><Icon size={31} strokeWidth={1.6} /></div>
       <p className="eyebrow">{eyebrow}</p>
       <h2>{title}</h2>
       <p>{description}</p>
       <Link className="primary-action" href={href}>{action}<ArrowRight size={17} /></Link>
-    </section>
+    </motion.section>
   );
 }
 
@@ -194,15 +208,17 @@ function CategoryCard({ item, index, onSelect }: {
   onSelect: (name: string) => void;
 }) {
   const Icon = item.icon;
+  const reduceMotion = useReducedMotion();
   return (
     <motion.button
       className={"category-card category-card--" + item.tone}
       type="button"
       onClick={() => onSelect(item.name)}
-      initial={{ opacity: 0, y: 12 }}
+      initial={reduceMotion ? false : { opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.32, delay: index * 0.045 }}
-      whileTap={{ scale: 0.975 }}
+      transition={{ duration: reduceMotion ? 0 : 0.28, delay: reduceMotion ? 0 : index * 0.035, ease: [0.22, 1, 0.36, 1] }}
+      whileHover={reduceMotion ? undefined : { y: -3 }}
+      whileTap={reduceMotion ? undefined : { scale: 0.975 }}
     >
       <span className="category-card__icon"><Icon size={23} strokeWidth={1.7} /></span>
       <span className="category-card__copy">
