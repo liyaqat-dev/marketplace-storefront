@@ -151,7 +151,7 @@ export default function ProductDetailScreen() {
   }
 
   const imageIds = product.image_file_ids ?? [];
-  const activeImageId = imageIds[activeImage];
+  const activeImageId = imageIds[activeImage] ?? "";
   const imageMode = activeImageId ? imageModes[activeImageId] ?? "preview" : "failed";
   const imageUrl = activeImageId && imageMode !== "failed"
     ? imageMode === "original"
