@@ -335,15 +335,62 @@ export function WishlistScreen() {
 }
 
 export function CartScreen() {
+  const { items, itemCount, subtotalMinor, updateQuantity, removeItem } = useCart();
+
   return (
-    <div className="screen">
-      <ScreenHeading eyebrow="READY WHEN YOU ARE" title="Your bag" description="Everything you choose will be gathered here." />
-      <EmptyState icon={ShoppingBag} eyebrow="YOUR BAG IS CLEAR" title="Nothing in your bag" description="Your bag is ready for whenever you find something you love. Product and checkout services are not connected yet." action="Explore categories" href="/categories/" />
-      <div className="secure-note"><ShieldCheck size={18} /><span>Secure checkout can be enabled when payments are connected.</span></div>
+    <div className="screen cart-screen">
+      <ScreenHeading eyebrow="READY WHEN YOU ARE" title="Your bag" description="Review the products you have added to your ANBENE bag." />
+      {items.length === 0 ? (
+        <>
+          <EmptyState icon={ShoppingBag} eyebrow="YOUR BAG IS CLEAR" title="Nothing in your bag" description="When you find something you like, add it here and it will stay in your bag on this device." action="Explore products" href="/" />
+          <div className="secure-note"><Info size={18} /><span>Checkout and payment services are not enabled yet.</span></div>
+        </>
+      ) : (
+        <>
+          <div className="cart-summary-line"><span>{itemCount} {itemCount === 1 ? "item" : "items"}</span><strong>{formatRupees(subtotalMinor)}</strong></div>
+          <div className="cart-page-list">
+            {items.map((item) => {
+              const imageId = item.image_file_ids?.[0];
+              const imageUrl = imageId ? String(storage.getFilePreview({
+                bucketId: APPWRITE_PRODUCT_IMAGES_BUCKET_ID,
+                fileId: imageId,
+                width: 180,
+                height: 180,
+                quality: 80,
+              })) : "";
+              return (
+                <article className="cart-line" key={item.$id}>
+                  <Link className="cart-line__media" href={"/product/?id=" + encodeURIComponent(item.$id)} aria-label={"View " + item.name}>
+                    {imageUrl ? <img src={imageUrl} alt="" loading="lazy" onError={(event) => { event.currentTarget.style.display = "none"; }} /> : <Package size={25} />}
+                  </Link>
+                  <div className="cart-line__content">
+                    <Link className="cart-line__name" href={"/product/?id=" + encodeURIComponent(item.$id)}>{item.name}</Link>
+                    {item.sku ? <span className="cart-line__sku">Item code: {item.sku}</span> : null}
+                    <strong>{formatRupees(item.price_minor)}</strong>
+                    <div className="cart-line__controls">
+                      <div className="quantity-control" aria-label={"Quantity for " + item.name}>
+                        <button type="button" aria-label="Decrease quantity" disabled={item.quantity <= 1} onClick={() => updateQuantity(item.$id, item.quantity - 1)}><Minus size={14} /></button>
+                        <span>{item.quantity}</span>
+                        <button type="button" aria-label="Increase quantity" onClick={() => updateQuantity(item.$id, item.quantity + 1)}><Plus size={14} /></button>
+                      </div>
+                      <button className="cart-remove-button" type="button" onClick={() => removeItem(item.$id)}><Trash2 size={14} /> Remove</button>
+                    </div>
+                  </div>
+                  <strong className="cart-line__total">{formatRupees(item.price_minor * item.quantity)}</strong>
+                </article>
+              );
+            })}
+          </div>
+          <aside className="cart-total-card">
+            <div><span>Subtotal</span><strong>{formatRupees(subtotalMinor)}</strong></div>
+            <p>Delivery charges, taxes (if applicable), and final payment options will be confirmed when checkout is connected.</p>
+            <button className="cart-checkout-button" type="button" disabled>Checkout is not available yet</button>
+          </aside>
+        </>
+      )}
     </div>
   );
 }
-
 export function ProfileScreen() {
   return (
     <div className="screen">
