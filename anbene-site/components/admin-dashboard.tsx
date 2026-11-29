@@ -318,6 +318,11 @@ export default function AdminDashboard() {
           sort_order: categories.length,
           is_active: true,
         },
+        permissions: [
+          'read("any")',
+          Permission.update(Role.team(APPWRITE_ADMIN_TEAM_ID, "owner")),
+          Permission.delete(Role.team(APPWRITE_ADMIN_TEAM_ID, "owner")),
+        ],
       });
       setCategoryName("");
       setCategoryDescription("");
