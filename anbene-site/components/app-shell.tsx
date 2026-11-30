@@ -52,6 +52,8 @@ export default function AppShell({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (cleanPath !== "/search") return;
     const params = new URLSearchParams(window.location.search);
+    // Static-export search pages hydrate their initial query from the browser URL.
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- Synchronizes search context with the current URL.
     setQuery(params.get("q") ?? "");
   }, [cleanPath, pathname]);
   const pageTransition = reduceMotion

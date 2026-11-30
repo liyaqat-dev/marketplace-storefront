@@ -10,7 +10,7 @@ import { useWishlist } from "@/components/wishlist-store";
 import type { LucideIcon } from "lucide-react";
 import {
   ArrowRight, Bell, BookOpen, Check, ChevronRight, CircleHelp, CupSoda, Fish,
-  Grid2X2, Heart, House, Info, Minus, Package, Plus, Search, ShieldCheck,
+  Heart, House, Info, Minus, Package, Plus, Search, ShieldCheck,
   ShoppingBag, ShoppingBasket, Sparkles, Trash2, UserRound,
 } from "lucide-react";
 import { useAppSearch } from "@/components/app-shell";

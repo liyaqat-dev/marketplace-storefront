@@ -95,6 +95,8 @@ export default function ProductDetailScreen() {
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const id = params.get("id") || "";
+    // The product ID is carried by the query string because this is a static-export route.
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- Synchronizes the product page with the browser URL.
     setProductId(id);
     if (!id) setLoading(false);
   }, []);
@@ -203,15 +205,6 @@ export default function ProductDetailScreen() {
     };
   }, [productId]);
 
-  useEffect(() => {
-    if (!product) return;
-    const liveStock = typeof product.stock_quantity === "number"
-      ? Math.max(0, Math.floor(product.stock_quantity))
-      : null;
-    if (liveStock !== null) {
-      setQuantity((current) => Math.max(1, Math.min(current, Math.max(1, liveStock))));
-    }
-  }, [product?.$id, product?.stock_quantity]);
 
   useEffect(() => {
     if (!lightboxOpen) return;
@@ -252,7 +245,7 @@ export default function ProductDetailScreen() {
         <Link className="product-back-link" href="/"><ChevronLeft size={17} /> Back to ANBENE</Link>
         <div className="catalog-state">
           <Package size={30} />
-          <strong>We couldn't find this product</strong>
+          <strong>We couldn&apos;t find this product</strong>
           <span>It may have been removed or unpublished. Return to the catalogue to keep browsing.</span>
           <Link className="primary-action" href="/">Browse products <ArrowRight size={16} /></Link>
         </div>
@@ -291,6 +284,9 @@ export default function ProductDetailScreen() {
       : stock <= 5
         ? "Only " + stock + " left"
         : "In stock";
+  const selectedQuantity = stock === null
+    ? quantity
+    : Math.max(1, Math.min(quantity, Math.max(1, stock)));
 
   async function addToBag() {
     if (!product || unavailable || adding) return;
@@ -315,10 +311,10 @@ export default function ProductDetailScreen() {
         setAddMessage("This product has just sold out.");
         return;
       }
-      const quantityToAdd = Math.min(quantity, liveStock);
+      const quantityToAdd = Math.min(selectedQuantity, liveStock);
       addItem({ ...latest, stock_quantity: liveStock }, quantityToAdd);
       setAdded(true);
-      if (quantityToAdd < quantity) {
+      if (quantityToAdd < selectedQuantity) {
         setQuantity(quantityToAdd);
         setAddMessage("Added " + quantityToAdd + ". The available quantity changed, so we adjusted your selection.");
       } else {
@@ -454,7 +450,7 @@ export default function ProductDetailScreen() {
             </span>
           </div>
           {!stockUnknown && !outOfStock && stock <= 5 ? (
-            <p className="product-stock-explainer">This count comes from ANBENE's live inventory. Stock is not reserved until an order is placed.</p>
+            <p className="product-stock-explainer">This count comes from ANBENE&apos;s live inventory. Stock is not reserved until an order is placed.</p>
           ) : null}
 
           {product.description ? (
@@ -475,9 +471,9 @@ export default function ProductDetailScreen() {
               <div className="product-quantity-row">
                 <span>Quantity</span>
                 <div className="quantity-control">
-                  <button type="button" aria-label="Decrease quantity" disabled={quantity <= 1} onClick={() => setQuantity((value) => Math.max(1, value - 1))}><Minus size={15} /></button>
-                  <span>{quantity}</span>
-                  <button type="button" aria-label="Increase quantity" disabled={stock !== null && quantity >= stock} onClick={() => setQuantity((value) => Math.min(stock ?? 1, value + 1))}><Plus size={15} /></button>
+                  <button type="button" aria-label="Decrease quantity" disabled={selectedQuantity <= 1} onClick={() => setQuantity(Math.max(1, selectedQuantity - 1))}><Minus size={15} /></button>
+                  <span>{selectedQuantity}</span>
+                  <button type="button" aria-label="Increase quantity" disabled={stock !== null && selectedQuantity >= stock} onClick={() => setQuantity(Math.min(stock ?? 1, selectedQuantity + 1))}><Plus size={15} /></button>
                 </div>
                 {stock !== null ? <small className="product-quantity-cap">Maximum {stock}</small> : null}
               </div>
@@ -508,7 +504,7 @@ export default function ProductDetailScreen() {
 
       {!unavailable ? (
         <div className="product-mobile-buybar">
-          <div><small>Total</small><strong>{formatRupees(price * quantity)}</strong></div>
+          <div><small>Total</small><strong>{formatRupees(price * selectedQuantity)}</strong></div>
           <button type="button" className="product-add-button" onClick={() => void addToBag()} disabled={adding}>
             <ShoppingBag size={18} /> {adding ? "Checking…" : added ? "Add more" : "Add to bag"}
           </button>

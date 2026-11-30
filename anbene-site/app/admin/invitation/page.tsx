@@ -21,7 +21,10 @@ export default function AdminInvitationPage() {
     const secret = params.get("secret");
 
     if (!membershipId || !userId || !secret) {
+      // URL validation runs after mount because invitation secrets exist only in the browser location.
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- Reports invalid query parameters on a static route.
       setFailed(true);
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- Reports invalid query parameters on a static route.
       setMessage("This invitation link is incomplete or has expired. Ask the ANBENE owner to send a new invitation.");
       return;
     }

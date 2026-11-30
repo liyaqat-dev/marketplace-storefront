@@ -59,6 +59,8 @@ export function CartProvider({ children }: { children: ReactNode }) {
               Number(item.quantity) > 0
             )
           );
+          // Restore the device-local bag from browser storage after hydration.
+          // eslint-disable-next-line react-hooks/set-state-in-effect -- Synchronizes React state with persisted cart data.
           setItems(valid);
         }
       }

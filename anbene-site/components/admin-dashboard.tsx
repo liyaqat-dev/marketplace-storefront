@@ -303,6 +303,8 @@ export default function AdminDashboard() {
   }, [loadData, loadTeam]);
 
   useEffect(() => {
+    // Appwrite Auth and team membership are external session state.
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- The callback asynchronously validates Appwrite authentication and owner access.
     void checkAdminSession();
   }, [checkAdminSession]);
 
@@ -1063,7 +1065,7 @@ export default function AdminDashboard() {
                 <label className="admin-search-box"><Search size={17} /><input aria-label="Search transactions" value={transactionSearch} onChange={(event) => setTransactionSearch(event.target.value)} placeholder="Search order, provider or transaction ID…" /></label>
                 <label className="admin-filter-control"><span>Transaction status</span><select value={transactionStatusFilter} onChange={(event) => setTransactionStatusFilter(event.target.value)}><option value="all">All statuses</option>{transactionStatuses.map((status) => <option key={status} value={status}>{status}</option>)}</select></label>
               </div>
-              {transactions.length === 0 ? <div className="admin-empty"><History size={28} /><strong>No transactions recorded</strong><span>This history is ready for verified payment records. It will populate after checkout and the payment provider's server-side verification/webhook are connected. No sample transactions are shown.</span></div> : filteredTransactions.length === 0 ? <div className="admin-empty"><Filter size={28} /><strong>No matching transactions</strong><span>Try another search or status filter.</span></div> : (
+              {transactions.length === 0 ? <div className="admin-empty"><History size={28} /><strong>No transactions recorded</strong><span>This history is ready for verified payment records. It will populate after checkout and the payment provider&apos;s server-side verification/webhook are connected. No sample transactions are shown.</span></div> : filteredTransactions.length === 0 ? <div className="admin-empty"><Filter size={28} /><strong>No matching transactions</strong><span>Try another search or status filter.</span></div> : (
                 <div className="admin-transaction-list">{filteredTransactions.map((transaction) => <article className="admin-transaction-row" key={transaction.$id}><span className="admin-transaction-icon"><Receipt size={18} /></span><span className="admin-transaction-copy"><strong>{transaction.provider_transaction_id || transaction.$id.slice(0, 12)}</strong><small>Order {transaction.order_id} · {transaction.provider || "Payment provider not specified"} · {transaction.payment_method || "Method not specified"}</small><small>{transaction.created_at || transaction.$createdAt ? new Date(transaction.created_at || transaction.$createdAt || "").toLocaleString("en-IN") : "Date unavailable"}</small></span><span className="admin-transaction-total"><strong>{formatRupees(transaction.amount_minor || 0)}</strong><small>{transaction.status}</small></span></article>)}</div>
               )}
               <p className="admin-security-caption"><ShieldCheck size={15} /> Transaction records are read-only here. They should be created only after payment verification on a trusted server.</p>

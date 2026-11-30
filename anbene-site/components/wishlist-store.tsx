@@ -53,7 +53,11 @@ export function WishlistProvider({ children }: { children: ReactNode }) {
       const stored = window.localStorage.getItem(WISHLIST_STORAGE_KEY);
       if (stored) {
         const parsed: unknown = JSON.parse(stored);
-        if (Array.isArray(parsed)) setItems(parsed.filter(isSavedProduct));
+        if (Array.isArray(parsed)) {
+          // Restore saved products from browser storage after hydration.
+          // eslint-disable-next-line react-hooks/set-state-in-effect -- Synchronizes React state with persisted wishlist data.
+          setItems(parsed.filter(isSavedProduct));
+        }
       }
     } catch {
       // A damaged saved-items list must never block the storefront.
