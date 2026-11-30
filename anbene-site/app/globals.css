@@ -621,7 +621,6 @@ button { color: inherit; }
 .cart-total-card > div strong { color: #292622; font-size: 17px; }
 .cart-total-card p { margin: 0; color: #8a837b; font-size: 10px; line-height: 1.6; }
 .cart-checkout-button { min-height: 46px; color: #9a938c; background: #f1efec; border: 0; border-radius: 12px; font-size: 11px; font-weight: 800; cursor: not-allowed; }
-.bottom-nav__count { position: absolute; top: 3px; right: calc(50% - 28px); display: grid; min-width: 17px; height: 17px; place-items: center; padding: 0 4px; color: #fff; background: var(--accent); border: 2px solid #fff; border-radius: 20px; font-size: 8px; font-weight: 850; }
 
 @media (max-width: 760px) {
   .product-detail-layout { grid-template-columns: minmax(0, 1fr); gap: 24px; }
