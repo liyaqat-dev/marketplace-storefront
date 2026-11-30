@@ -93,14 +93,13 @@ function formatRupees(paise: number): string {
   }).format(paise / 100);
 }
 
-function productPermissions(isPublished: boolean): string[] {
-  const permissions = [
+function productPermissions(): string[] {
+  // Keep the management catalogue private. Public product data belongs only in storefront_products.
+  return [
     Permission.read(Role.team(APPWRITE_ADMIN_TEAM_ID, "owner")),
     Permission.update(Role.team(APPWRITE_ADMIN_TEAM_ID, "owner")),
     Permission.delete(Role.team(APPWRITE_ADMIN_TEAM_ID, "owner")),
   ];
-  if (isPublished) permissions.push(Permission.read(Role.any()));
-  return permissions;
 }
 
 function imagePermissions(isPublished: boolean): string[] {
@@ -495,7 +494,7 @@ export default function AdminDashboard() {
         tableId: "products",
         rowId: createdProductId,
         data,
-        permissions: productPermissions(productStatus === "published"),
+        permissions: productPermissions(),
       });
 
       if (productStatus === "published") {
@@ -740,7 +739,7 @@ export default function AdminDashboard() {
           tableId: "products",
           rowId: product.$id,
           data: { status: publish ? "published" : "draft" },
-          permissions: productPermissions(publish),
+          permissions: productPermissions(),
         });
         for (const fileId of product.image_file_ids ?? []) {
           await storage.updateFile({

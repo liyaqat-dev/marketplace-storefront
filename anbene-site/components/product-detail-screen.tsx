@@ -5,10 +5,11 @@ import Link from "next/link";
 import { Channel, Query } from "appwrite";
 import { motion, useReducedMotion } from "motion/react";
 import {
-  ArrowRight, CheckCircle2, ChevronLeft, ChevronRight, Expand, Info,
+  ArrowRight, CheckCircle2, ChevronLeft, ChevronRight, Expand, Heart, Info,
   Minus, Package, Plus, Share2, ShoppingBag, Sparkles, X,
 } from "lucide-react";
 import { useCart } from "@/components/cart-store";
+import { useWishlist } from "@/components/wishlist-store";
 import {
   APPWRITE_DATABASE_ID,
   APPWRITE_PRODUCT_IMAGES_BUCKET_ID,
@@ -89,6 +90,7 @@ export default function ProductDetailScreen() {
   const [stockSync, setStockSync] = useState<StockSyncState>("connecting");
   const reduceMotion = useReducedMotion();
   const { addItem } = useCart();
+  const { isSaved, toggleSaved } = useWishlist();
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -426,7 +428,10 @@ export default function ProductDetailScreen() {
         <section className="product-detail-info">
           <div className="product-detail-topline">
             <Link className="product-back-link" href="/search/"><ChevronLeft size={16} /> Back to products</Link>
-            <button type="button" className="product-share-button" onClick={() => void shareProduct()}><Share2 size={16} /> Share</button>
+            <div className="product-detail-topline__actions">
+              <button type="button" className={"product-save-button" + (isSaved(product.$id) ? " is-saved" : "")} onClick={() => toggleSaved(product)} aria-pressed={isSaved(product.$id)}><Heart size={15} fill={isSaved(product.$id) ? "currentColor" : "none"} />{isSaved(product.$id) ? "Saved" : "Save"}</button>
+              <button type="button" className="product-share-button" onClick={() => void shareProduct()}><Share2 size={16} /> Share</button>
+            </div>
           </div>
           <div className="product-detail-kicker">
             <span>ANBENE COLLECTION</span>

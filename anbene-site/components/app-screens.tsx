@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { motion, useReducedMotion } from "motion/react";
 import { useCart } from "@/components/cart-store";
+import { useWishlist } from "@/components/wishlist-store";
 import type { LucideIcon } from "lucide-react";
 import {
   ArrowRight, Bell, BookOpen, Check, ChevronRight, CircleHelp, CupSoda, Fish,
@@ -171,6 +172,8 @@ function ProductCard({ product, index }: { product: StoreProduct; index: number 
         }))
     : "";
   const availability = getAvailability(product);
+  const { isSaved, toggleSaved } = useWishlist();
+  const saved = isSaved(product.$id);
 
   return (
     <motion.article layout className="product-card"
@@ -193,6 +196,16 @@ function ProductCard({ product, index }: { product: StoreProduct; index: number 
         {product.description ? <p>{product.description}</p> : null}
       </div>
           </Link>
+      <button
+        type="button"
+        className={"product-card__save" + (saved ? " is-saved" : "")}
+        aria-label={saved ? "Remove " + product.name + " from saved items" : "Save " + product.name}
+        aria-pressed={saved}
+        title={saved ? "Remove from saved items" : "Save item"}
+        onClick={() => toggleSaved(product)}
+      >
+        <Heart size={17} fill={saved ? "currentColor" : "none"} strokeWidth={2} />
+      </button>
       </motion.article>
   );
 }
@@ -374,7 +387,7 @@ export function CategoriesScreen() {
 
   function selectCategory(name: string) {
     setQuery(name);
-    router.push("/search/");
+    router.push("/search/?q=" + encodeURIComponent(name));
   }
 
   return (
@@ -391,10 +404,20 @@ export function CategoriesScreen() {
 }
 
 export function WishlistScreen() {
+  const { items } = useWishlist();
+
   return (
     <div className="screen">
-      <ScreenHeading eyebrow="YOUR COLLECTION" title="Saved items" description="Keep the things you like close at hand." />
-      <EmptyState icon={Heart} eyebrow="A LITTLE SPACE TO SAVE" title="Nothing saved yet" description="When the catalogue and wishlist are connected, your saved items will be collected here." action="Explore categories" href="/categories/" />
+      <ScreenHeading eyebrow="YOUR COLLECTION" title="Saved items" description="Keep the products you like close at hand and return to them whenever you are ready." />
+      {items.length > 0 ? (
+        <>
+          <div className="cart-summary-line"><span>{items.length} {items.length === 1 ? "saved item" : "saved items"}</span></div>
+          <ProductGrid products={items} />
+          <p className="screen-footnote">Saved items stay on this device. Sign-in and cross-device sync are not active yet.</p>
+        </>
+      ) : (
+        <EmptyState icon={Heart} eyebrow="A LITTLE SPACE TO SAVE" title="Nothing saved yet" description="Tap the heart on any product to keep it here for later." action="Explore categories" href="/categories/" />
+      )}
     </div>
   );
 }

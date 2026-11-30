@@ -3,6 +3,7 @@
 import {
   createContext,
   useContext,
+  useEffect,
   useState,
   type Dispatch,
   type FormEvent,
@@ -14,6 +15,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { Bell, Bookmark, Grid2X2, House, Search, ShoppingBag, UserRound } from "lucide-react";
 import { useCart } from "@/components/cart-store";
+import { useWishlist } from "@/components/wishlist-store";
 
 type SearchState = {
   query: string;
@@ -44,14 +46,22 @@ export default function AppShell({ children }: { children: ReactNode }) {
   const [query, setQuery] = useState("");
   const reduceMotion = useReducedMotion();
   const { itemCount } = useCart();
+  const { itemCount: savedCount } = useWishlist();
   const cleanPath = pathname.replace(/^\/marketplace-storefront(?=\/|$)/, "") || "/";
+
+  useEffect(() => {
+    if (cleanPath !== "/search") return;
+    const params = new URLSearchParams(window.location.search);
+    setQuery(params.get("q") ?? "");
+  }, [cleanPath, pathname]);
   const pageTransition = reduceMotion
     ? { duration: 0 }
     : { duration: 0.24, ease: [0.22, 1, 0.36, 1] as const };
 
   function submitSearch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    router.push("/search/");
+    const nextQuery = query.trim();
+    router.push(nextQuery ? "/search/?q=" + encodeURIComponent(nextQuery) : "/search/");
   }
 
   return (
@@ -123,6 +133,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
                   <Icon size={21} strokeWidth={active ? 2.25 : 1.8} />
                   <span>{item.label}</span>
                   {item.href === "/cart/" && itemCount > 0 ? <span className="bottom-nav__count">{itemCount > 99 ? "99+" : itemCount}</span> : null}
+                  {item.href === "/wishlist/" && savedCount > 0 ? <span className="bottom-nav__count">{savedCount > 99 ? "99+" : savedCount}</span> : null}
                 </Link>
               );
             })}
