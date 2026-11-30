@@ -132,10 +132,30 @@ export default function AppShell({ children }: { children: ReactNode }) {
                       transition={{ type: "spring", stiffness: 460, damping: 34 }}
                     />
                   ) : null}
-                  <Icon size={21} strokeWidth={active ? 2.25 : 1.8} />
+                  <span className="bottom-nav__icon-wrap">
+                    <Icon size={21} strokeWidth={active ? 2.25 : 1.8} aria-hidden="true" />
+                    {item.href === "/cart/" && itemCount > 0 ? (
+                      <motion.span
+                        className="bottom-nav__count"
+                        key="bag-count"
+                        initial={reduceMotion ? false : { opacity: 0, scale: 0.7, y: 2 }}
+                        animate={{ opacity: 1, scale: 1, y: 0 }}
+                        transition={{ type: "spring", stiffness: 520, damping: 30 }}
+                        aria-label={itemCount + (itemCount === 1 ? " item in bag" : " items in bag")}
+                      >{itemCount > 99 ? "99+" : itemCount}</motion.span>
+                    ) : null}
+                    {item.href === "/wishlist/" && savedCount > 0 ? (
+                      <motion.span
+                        className="bottom-nav__count"
+                        key="saved-count"
+                        initial={reduceMotion ? false : { opacity: 0, scale: 0.7, y: 2 }}
+                        animate={{ opacity: 1, scale: 1, y: 0 }}
+                        transition={{ type: "spring", stiffness: 520, damping: 30 }}
+                        aria-label={savedCount + (savedCount === 1 ? " saved item" : " saved items")}
+                      >{savedCount > 99 ? "99+" : savedCount}</motion.span>
+                    ) : null}
+                  </span>
                   <span>{item.label}</span>
-                  {item.href === "/cart/" && itemCount > 0 ? <span className="bottom-nav__count">{itemCount > 99 ? "99+" : itemCount}</span> : null}
-                  {item.href === "/wishlist/" && savedCount > 0 ? <span className="bottom-nav__count">{savedCount > 99 ? "99+" : savedCount}</span> : null}
                 </Link>
               );
             })}
