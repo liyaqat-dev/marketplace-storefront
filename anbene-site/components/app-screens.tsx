@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Channel, Query } from "appwrite";
+import { Channel, ID, Query } from "appwrite";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { motion, useReducedMotion } from "motion/react";
@@ -14,7 +14,7 @@ import {
   ShoppingBag, ShoppingBasket, Sparkles, Trash2, UserRound,
 } from "lucide-react";
 import { useAppSearch } from "@/components/app-shell";
-import { APPWRITE_DATABASE_ID, APPWRITE_PRODUCT_IMAGES_BUCKET_ID, APPWRITE_STOREFRONT_PRODUCTS_TABLE_ID, realtime, storage, tablesDB } from "@/lib/appwrite/client";
+import { APPWRITE_DATABASE_ID, APPWRITE_PRODUCT_IMAGES_BUCKET_ID, APPWRITE_STOREFRONT_PRODUCTS_TABLE_ID, account, realtime, storage, tablesDB } from "@/lib/appwrite/client";
 
 type Category = {
   name: string;
@@ -549,25 +549,117 @@ export function CartScreen() {
     </div>
   );
 }
+type CustomerAccount = { $id: string; name?: string; email: string };
+
 export function ProfileScreen() {
+  const [customer, setCustomer] = useState<CustomerAccount | null>(null);
+  const [checkingSession, setCheckingSession] = useState(true);
+  const [mode, setMode] = useState<"signin" | "signup">("signin");
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    void account.get().then((user) => {
+      if (active) setCustomer({ $id: user.$id, name: user.name, email: user.email });
+    }).catch(() => {
+      if (active) setCustomer(null);
+    }).finally(() => {
+      if (active) setCheckingSession(false);
+    });
+    return () => { active = false; };
+  }, []);
+
+  async function submitAuth(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setBusy(true);
+    setError("");
+    setMessage("");
+    try {
+      const normalizedEmail = email.trim().toLowerCase();
+      if (mode === "signup") {
+        if (name.trim().length < 2) throw new Error("Please enter your name.");
+        await account.create({ userId: ID.unique(), email: normalizedEmail, password, name: name.trim() });
+      }
+      await account.createEmailPasswordSession({ email: normalizedEmail, password });
+      const user = await account.get();
+      setCustomer({ $id: user.$id, name: user.name, email: user.email });
+      setPassword("");
+      setMessage(mode === "signup" ? "Your ANBENE account is ready." : "You are signed in.");
+    } catch (cause) {
+      const text = cause instanceof Error ? cause.message : "We couldn't complete sign-in. Please try again.";
+      setError(text.includes("Invalid credentials") ? "Email or password is incorrect." : text);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function signOut() {
+    setBusy(true);
+    setError("");
+    try {
+      await account.deleteSession({ sessionId: "current" });
+      setCustomer(null);
+      setMessage("You have been signed out.");
+    } catch {
+      setError("We couldn't sign you out. Please try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <div className="screen">
-      <ScreenHeading eyebrow="YOUR SPACE" title="Your account" description="A home for your details, preferences, and shopping activity." />
-      <section className="profile-intro">
-        <div className="profile-intro__avatar"><UserRound size={29} strokeWidth={1.6} /></div>
-        <div>
-          <p className="eyebrow">WELCOME TO ANBENE</p>
-          <h2>Your account, your way.</h2>
-          <p>Sign-in and account features will appear here once authentication is connected.</p>
-        </div>
-      </section>
-      <div className="account-list">
-        <div className="account-row"><span className="account-row__icon"><Package size={19} /></span><span><strong>Orders</strong><small>Your order history will appear here.</small></span><ChevronRight size={18} /></div>
-        <div className="account-row"><span className="account-row__icon"><House size={19} /></span><span><strong>Addresses</strong><small>Delivery addresses can be managed here.</small></span><ChevronRight size={18} /></div>
-        <div className="account-row"><span className="account-row__icon"><CircleHelp size={19} /></span><span><strong>Help & support</strong><small>Support options can be added here.</small></span><ChevronRight size={18} /></div>
-        <div className="account-row"><span className="account-row__icon"><ShieldCheck size={19} /></span><span><strong>Privacy & security</strong><small>Account protection and privacy settings.</small></span><ChevronRight size={18} /></div>
-      </div>
-      <p className="screen-footnote">Account services are not active in this storefront preview.</p>
+      <ScreenHeading eyebrow="YOUR SPACE" title="Your account" description="Your ANBENE profile and shopping activity." />
+      {checkingSession ? (
+        <div className="catalog-state">Checking your account…</div>
+      ) : customer ? (
+        <>
+          <section className="profile-intro profile-intro--signed-in">
+            <div className="profile-intro__avatar"><UserRound size={29} strokeWidth={1.6} /></div>
+            <div>
+              <p className="eyebrow">SIGNED IN TO ANBENE</p>
+              <h2>{customer.name || "Welcome back"}</h2>
+              <p>{customer.email}</p>
+            </div>
+          </section>
+          <div className="account-list">
+            <div className="account-row"><span className="account-row__icon"><Package size={19} /></span><span><strong>Orders</strong><small>Order history will be available after checkout is connected.</small></span><ChevronRight size={18} /></div>
+            <div className="account-row"><span className="account-row__icon"><House size={19} /></span><span><strong>Addresses</strong><small>Saved delivery addresses are coming next.</small></span><ChevronRight size={18} /></div>
+            <div className="account-row"><span className="account-row__icon"><ShieldCheck size={19} /></span><span><strong>Account security</strong><small>Your account is managed securely by Appwrite.</small></span><ChevronRight size={18} /></div>
+          </div>
+          <button className="profile-signout-button" type="button" onClick={() => void signOut()} disabled={busy}>{busy ? "Signing out…" : "Sign out"}</button>
+        </>
+      ) : (
+        <section className="customer-auth-card">
+          <div className="customer-auth-card__heading">
+            <p className="eyebrow">ANBENE MEMBERS</p>
+            <h2>{mode === "signin" ? "Welcome back." : "Create your account."}</h2>
+            <p>{mode === "signin" ? "Sign in to keep your shopping profile connected." : "Create an account for a more connected shopping experience."}</p>
+          </div>
+          <div className="customer-auth-tabs" role="tablist" aria-label="Account access">
+            <button type="button" role="tab" aria-selected={mode === "signin"} className={mode === "signin" ? "is-active" : ""} onClick={() => { setMode("signin"); setError(""); }}>Sign in</button>
+            <button type="button" role="tab" aria-selected={mode === "signup"} className={mode === "signup" ? "is-active" : ""} onClick={() => { setMode("signup"); setError(""); }}>Create account</button>
+          </div>
+          <form className="customer-auth-form" onSubmit={(event) => void submitAuth(event)}>
+            {mode === "signup" ? (
+              <label>Full name<input autoComplete="name" value={name} onChange={(event) => setName(event.target.value)} required minLength={2} maxLength={100} /></label>
+            ) : null}
+            <label>Email address<input type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} required maxLength={254} /></label>
+            <label>Password<input type="password" autoComplete={mode === "signin" ? "current-password" : "new-password"} value={password} onChange={(event) => setPassword(event.target.value)} required minLength={8} maxLength={128} /></label>
+            {error ? <p className="customer-auth-message is-error" role="alert">{error}</p> : null}
+            {message ? <p className="customer-auth-message" role="status">{message}</p> : null}
+            <button className="customer-auth-submit" type="submit" disabled={busy}>{busy ? "Please wait…" : mode === "signin" ? "Sign in" : "Create account"}</button>
+          </form>
+          <p className="customer-auth-footnote">Use a unique password. ANBENE will never ask you to share it with anyone.</p>
+        </section>
+      )}
+      {message && customer ? <p className="customer-auth-message" role="status">{message}</p> : null}
+      {error && customer ? <p className="customer-auth-message is-error" role="alert">{error}</p> : null}
     </div>
   );
 }

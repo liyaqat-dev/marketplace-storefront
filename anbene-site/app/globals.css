@@ -1088,3 +1088,129 @@ button { color: inherit; }
     backdrop-filter: none;
   }
 }
+
+
+/* Customer account sign-in and registration */
+.customer-auth-card {
+  width: min(100%, 520px);
+  margin: 20px auto 0;
+  padding: clamp(18px, 4vw, 28px);
+  background: #fff;
+  border: 1px solid #eeece7;
+  border-radius: 20px;
+  box-shadow: 0 14px 40px rgb(37 31 24 / 5%);
+}
+.customer-auth-card__heading h2 {
+  margin: 7px 0 6px;
+  color: #201d19;
+  font-size: clamp(23px, 5vw, 30px);
+  letter-spacing: -.045em;
+  line-height: 1.12;
+}
+.customer-auth-card__heading > p:last-child {
+  margin: 0;
+  color: #77716a;
+  font-size: 13px;
+  line-height: 1.65;
+}
+.customer-auth-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  margin: 22px 0 18px;
+  padding: 4px;
+  background: #f5f3ef;
+  border-radius: 12px;
+}
+.customer-auth-tabs button {
+  min-height: 40px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: #77716a;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.customer-auth-tabs button.is-active {
+  color: #25211d;
+  background: #fff;
+  box-shadow: 0 2px 8px rgb(32 28 23 / 7%);
+}
+.customer-auth-form {
+  display: grid;
+  gap: 14px;
+}
+.customer-auth-form label {
+  display: grid;
+  gap: 7px;
+  color: #4c4640;
+  font-size: 11px;
+  font-weight: 750;
+}
+.customer-auth-form input {
+  width: 100%;
+  min-height: 47px;
+  padding: 0 13px;
+  color: #26221e;
+  background: #fff;
+  border: 1px solid #e8e4de;
+  border-radius: 10px;
+  font: inherit;
+  font-size: 14px;
+  outline: none;
+}
+.customer-auth-form input:focus {
+  border-color: #d45a22;
+  box-shadow: 0 0 0 3px rgb(212 90 34 / 10%);
+}
+.customer-auth-submit,
+.profile-signout-button {
+  min-height: 48px;
+  padding: 0 18px;
+  color: #fff;
+  background: #24211e;
+  border: 0;
+  border-radius: 11px;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 750;
+  cursor: pointer;
+  transition: opacity 160ms ease, transform 160ms ease;
+}
+.customer-auth-submit:hover,
+.profile-signout-button:hover {
+  transform: translateY(-1px);
+}
+.customer-auth-submit:disabled,
+.profile-signout-button:disabled {
+  opacity: .55;
+  cursor: wait;
+}
+.customer-auth-footnote {
+  margin: 15px 0 0;
+  color: #89837b;
+  font-size: 10px;
+  line-height: 1.6;
+}
+.customer-auth-message {
+  margin: 12px 0 0;
+  color: #26734a;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.customer-auth-message.is-error {
+  color: #b13b31;
+}
+.profile-signout-button {
+  margin-top: 18px;
+  color: #403a34;
+  background: #f2f0ec;
+}
+@media (prefers-reduced-motion: reduce) {
+  .customer-auth-submit,
+  .profile-signout-button {
+    transition: none;
+  }
+}
