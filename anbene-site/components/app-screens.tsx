@@ -322,21 +322,20 @@ export function HomeScreen() {
     <div className="screen screen-home">
       <section className="home-hero">
         <div className="home-hero__copy">
-          <p className="eyebrow">WELCOME TO ANBENE</p>
-          <h1>Everyday finds.<br /><span>Made simple.</span></h1>
-          <p>A fresh space for the things you use, need, and love. Explore departments and make ANBENE your everyday store.</p>
-          <Link className="primary-action" href="/categories/">Explore categories<ArrowRight size={17} /></Link>
-        </div>
-        <div className="home-hero__art" aria-hidden="true">
-          <div className="hero-orbit hero-orbit--one" />
-          <div className="hero-orbit hero-orbit--two" />
-          <div className="hero-bag">
-            <ShoppingBag size={83} strokeWidth={1.25} />
-            <span />
+          <p className="eyebrow">ANBENE / CONSIDERED FINDS</p>
+          <h1>Good things.<br /><span>Every day.</span></h1>
+          <p>Everyday essentials, useful finds and little upgrades, brought together in one considered store.</p>
+          <div className="home-hero__actions">
+            <Link className="primary-action" href="/search/">Shop all products<ArrowRight size={17} /></Link>
+            <Link className="home-hero__secondary" href="/categories/">Browse departments</Link>
           </div>
-          <Sparkles className="hero-sparkle hero-sparkle--one" size={22} />
-          <Sparkles className="hero-sparkle hero-sparkle--two" size={16} />
-          <span className="hero-art-label">GOOD THINGS LIVE HERE</span>
+          <div className="home-hero__meta"><span>Curated for daily life</span><span>ANBENE / STORE</span></div>
+        </div>
+        <div className="home-hero__brand" aria-hidden="true">
+          <div className="home-hero__brand-name">ANBENE</div>
+          <div className="home-hero__brand-line" />
+          <p>THE EVERYDAY<br />STORE.</p>
+          <span>CONSIDERED FINDS. EVERYDAY GOOD.</span>
         </div>
       </section>
 
