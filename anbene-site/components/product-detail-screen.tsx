@@ -436,12 +436,6 @@ export default function ProductDetailScreen() {
           <h1>{product.name}</h1>
           {product.sku ? <p className="product-detail-sku">SKU: {product.sku}</p> : null}
 
-          <div className="product-detail-price">
-            <strong>{formatRupees(price)}</strong>
-            {hasDiscount ? <><del>{formatRupees(comparePrice)}</del><span>{discountPercent}% off</span></> : null}
-          </div>
-          {hasDiscount ? <p className="product-detail-savings">You save {formatRupees(comparePrice - price)}</p> : null}
-
           <div className={"product-stock-status" + (unavailable ? " is-unavailable" : stock !== null && stock <= 5 ? " is-low" : "")}>
             <span className="product-stock-dot" />
             <strong>{stockLabel}</strong>
@@ -452,6 +446,11 @@ export default function ProductDetailScreen() {
           {!stockUnknown && !outOfStock && stock <= 5 ? (
             <p className="product-stock-explainer">This count comes from ANBENE&apos;s live inventory. Stock is not reserved until an order is placed.</p>
           ) : null}
+          <div className="product-detail-price">
+            <strong>{formatRupees(price)}</strong>
+            {hasDiscount ? <><del>{formatRupees(comparePrice)}</del><span>{discountPercent}% off</span></> : null}
+          </div>
+          {hasDiscount ? <p className="product-detail-savings">You save {formatRupees(comparePrice - price)}</p> : null}
 
           {product.description ? (
             <section className="product-description-block">
@@ -468,18 +467,36 @@ export default function ProductDetailScreen() {
 
           {!unavailable ? (
             <div className="product-buy-panel">
-              <div className="product-quantity-row">
-                <span>Quantity</span>
-                <div className="quantity-control">
+              <div className="product-buy-panel__heading">
+                <span>Choose quantity</span>
+                <div className="product-quick-quantities" role="group" aria-label="Quick quantity choices">
+                  {[1, 2, 3].map((amount) => (
+                    <button
+                      key={amount}
+                      type="button"
+                      className={selectedQuantity === amount ? "is-selected" : ""}
+                      aria-pressed={selectedQuantity === amount}
+                      disabled={stock !== null && amount > stock}
+                      onClick={() => setQuantity(amount)}
+                    >{amount}</button>
+                  ))}
+                </div>
+                {stock !== null ? <small>Up to {stock} available</small> : null}
+              </div>
+              <div className="product-buy-panel__actions">
+                <div className="quantity-control" aria-label="Custom quantity">
                   <button type="button" aria-label="Decrease quantity" disabled={selectedQuantity <= 1} onClick={() => setQuantity(Math.max(1, selectedQuantity - 1))}><Minus size={15} /></button>
-                  <span>{selectedQuantity}</span>
+                  <span aria-live="polite">{selectedQuantity}</span>
                   <button type="button" aria-label="Increase quantity" disabled={stock !== null && selectedQuantity >= stock} onClick={() => setQuantity(Math.min(stock ?? 1, selectedQuantity + 1))}><Plus size={15} /></button>
                 </div>
-                {stock !== null ? <small className="product-quantity-cap">Maximum {stock}</small> : null}
+                <div className="product-buy-panel__total">
+                  <small>Selected total</small>
+                  <strong>{formatRupees(price * selectedQuantity)}</strong>
+                </div>
+                <button type="button" className="product-add-button" onClick={() => void addToBag()} disabled={adding}>
+                  <ShoppingBag size={17} /> {adding ? "Checking…" : added ? "Add more" : "Add to bag"}
+                </button>
               </div>
-              <button type="button" className="product-add-button" onClick={() => void addToBag()} disabled={adding}>
-                <ShoppingBag size={18} /> {adding ? "Checking stock…" : added ? "Add more to bag" : "Add to bag"}
-              </button>
               {added ? <Link className="product-added-link" href="/cart/"><CheckCircle2 size={15} /> Added to your bag. View bag</Link> : null}
             </div>
           ) : (
@@ -503,10 +520,21 @@ export default function ProductDetailScreen() {
       ) : null}
 
       {!unavailable ? (
-        <div className="product-mobile-buybar">
-          <div><small>Total</small><strong>{formatRupees(price * selectedQuantity)}</strong></div>
+        <div className="product-mobile-buybar" aria-label="Quick purchase controls">
+          <div className="product-mobile-buybar__quantity">
+            <small>Qty</small>
+            <div className="quantity-control">
+              <button type="button" aria-label="Decrease quantity" disabled={selectedQuantity <= 1} onClick={() => setQuantity(Math.max(1, selectedQuantity - 1))}><Minus size={14} /></button>
+              <span aria-live="polite">{selectedQuantity}</span>
+              <button type="button" aria-label="Increase quantity" disabled={stock !== null && selectedQuantity >= stock} onClick={() => setQuantity(Math.min(stock ?? 1, selectedQuantity + 1))}><Plus size={14} /></button>
+            </div>
+          </div>
+          <div className="product-mobile-buybar__total">
+            <small>Total</small>
+            <strong>{formatRupees(price * selectedQuantity)}</strong>
+          </div>
           <button type="button" className="product-add-button" onClick={() => void addToBag()} disabled={adding}>
-            <ShoppingBag size={18} /> {adding ? "Checking…" : added ? "Add more" : "Add to bag"}
+            <ShoppingBag size={17} /> {adding ? "Checking…" : added ? "Add more" : "Add to bag"}
           </button>
         </div>
       ) : null}
