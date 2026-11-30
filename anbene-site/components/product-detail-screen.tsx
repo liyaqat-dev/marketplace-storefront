@@ -436,6 +436,12 @@ export default function ProductDetailScreen() {
           <h1>{product.name}</h1>
           {product.sku ? <p className="product-detail-sku">SKU: {product.sku}</p> : null}
 
+          <div className="product-detail-price">
+            <strong>{formatRupees(price)}</strong>
+            {hasDiscount ? <><del>{formatRupees(comparePrice)}</del><span>{discountPercent}% off</span></> : null}
+          </div>
+          {hasDiscount ? <p className="product-detail-savings">You save {formatRupees(comparePrice - price)}</p> : null}
+
           <div className={"product-stock-status" + (unavailable ? " is-unavailable" : stock !== null && stock <= 5 ? " is-low" : "")}>
             <span className="product-stock-dot" />
             <strong>{stockLabel}</strong>
@@ -446,11 +452,23 @@ export default function ProductDetailScreen() {
           {!stockUnknown && !outOfStock && stock <= 5 ? (
             <p className="product-stock-explainer">This count comes from ANBENE&apos;s live inventory. Stock is not reserved until an order is placed.</p>
           ) : null}
-          <div className="product-detail-price">
-            <strong>{formatRupees(price)}</strong>
-            {hasDiscount ? <><del>{formatRupees(comparePrice)}</del><span>{discountPercent}% off</span></> : null}
-          </div>
-          {hasDiscount ? <p className="product-detail-savings">You save {formatRupees(comparePrice - price)}</p> : null}
+          {!unavailable ? (
+            <div className="product-mobile-quick-picks">
+              <span>Quick quantities</span>
+              <div className="product-quick-quantities" role="group" aria-label="Choose a quick quantity">
+                {[1, 2, 3].map((amount) => (
+                  <button
+                    key={amount}
+                    type="button"
+                    className={selectedQuantity === amount ? "is-selected" : ""}
+                    aria-pressed={selectedQuantity === amount}
+                    disabled={stock !== null && amount > stock}
+                    onClick={() => setQuantity(amount)}
+                  >{amount}</button>
+                ))}
+              </div>
+            </div>
+          ) : null}
 
           {product.description ? (
             <section className="product-description-block">
@@ -489,12 +507,18 @@ export default function ProductDetailScreen() {
                   <span aria-live="polite">{selectedQuantity}</span>
                   <button type="button" aria-label="Increase quantity" disabled={stock !== null && selectedQuantity >= stock} onClick={() => setQuantity(Math.min(stock ?? 1, selectedQuantity + 1))}><Plus size={15} /></button>
                 </div>
-                <div className="product-buy-panel__total">
-                  <small>Selected total</small>
-                  <strong>{formatRupees(price * selectedQuantity)}</strong>
-                </div>
-                <button type="button" className="product-add-button" onClick={() => void addToBag()} disabled={adding}>
-                  <ShoppingBag size={17} /> {adding ? "Checking…" : added ? "Add more" : "Add to bag"}
+                <button
+                  type="button"
+                  className="product-add-button"
+                  onClick={() => void addToBag()}
+                  disabled={adding}
+                  aria-label={"Add " + selectedQuantity + " to bag for " + formatRupees(price * selectedQuantity)}
+                >
+                  <ShoppingBag size={17} />
+                  <span className="product-add-button__copy">
+                    <strong>{adding ? "Checking…" : added ? "Add more" : "Add to bag"}</strong>
+                    <small>{formatRupees(price * selectedQuantity)} total</small>
+                  </span>
                 </button>
               </div>
               {added ? <Link className="product-added-link" href="/cart/"><CheckCircle2 size={15} /> Added to your bag. View bag</Link> : null}
@@ -529,12 +553,18 @@ export default function ProductDetailScreen() {
               <button type="button" aria-label="Increase quantity" disabled={stock !== null && selectedQuantity >= stock} onClick={() => setQuantity(Math.min(stock ?? 1, selectedQuantity + 1))}><Plus size={14} /></button>
             </div>
           </div>
-          <div className="product-mobile-buybar__total">
-            <small>Total</small>
-            <strong>{formatRupees(price * selectedQuantity)}</strong>
-          </div>
-          <button type="button" className="product-add-button" onClick={() => void addToBag()} disabled={adding}>
-            <ShoppingBag size={17} /> {adding ? "Checking…" : added ? "Add more" : "Add to bag"}
+          <button
+            type="button"
+            className="product-add-button"
+            onClick={() => void addToBag()}
+            disabled={adding}
+            aria-label={"Add " + selectedQuantity + " to bag for " + formatRupees(price * selectedQuantity)}
+          >
+            <ShoppingBag size={17} />
+            <span className="product-add-button__copy">
+              <strong>{adding ? "Checking…" : added ? "Add more" : "Add to bag"}</strong>
+              <small>{formatRupees(price * selectedQuantity)} total</small>
+            </span>
           </button>
         </div>
       ) : null}

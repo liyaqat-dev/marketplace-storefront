@@ -970,3 +970,121 @@ button { color: inherit; }
 @media (prefers-reduced-motion: reduce) {
   .product-quick-quantities button { transition: none; }
 }
+
+
+/* Product-page purchase refinements from the UXpeak review: expose mobile quantity shortcuts and put the selected total inside the purchase action. */
+.product-mobile-quick-picks {
+  display: none;
+}
+.product-add-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+.product-add-button__copy {
+  display: grid;
+  justify-items: start;
+  gap: 2px;
+  min-width: 0;
+  text-align: left;
+}
+.product-add-button__copy strong {
+  font-size: 11px;
+  line-height: 1.2;
+}
+.product-add-button__copy small {
+  color: rgb(255 255 255 / 82%);
+  font-size: 9px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+.product-buy-panel__actions {
+  grid-template-columns: auto minmax(0, 1fr);
+}
+.product-buy-panel__actions .product-add-button {
+  width: 100%;
+  min-height: 49px;
+  padding: 0 14px;
+  border-radius: 11px;
+  box-shadow: none;
+}
+.product-gallery__zoom,
+.product-gallery__arrow {
+  outline: 1px solid rgb(80 70 60 / 4%);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  transition: background 160ms ease, transform 160ms ease, box-shadow 160ms ease;
+}
+.product-gallery__zoom:hover,
+.product-gallery__arrow:hover {
+  background: #fff;
+  box-shadow: 0 7px 20px rgb(30 25 20 / 12%);
+}
+.product-gallery__zoom:focus-visible,
+.product-gallery__arrow:focus-visible,
+.product-quick-quantities button:focus-visible {
+  outline: 2px solid #d45a22;
+  outline-offset: 3px;
+}
+@media (max-width: 760px) {
+  .product-mobile-quick-picks {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-top: 12px;
+    padding: 10px 11px;
+    color: #6e6861;
+    background: #faf9f7;
+    border: 1px solid #efede8;
+    border-radius: 12px;
+    font-size: 10px;
+    font-weight: 750;
+  }
+  .product-mobile-quick-picks .product-quick-quantities {
+    flex: 0 0 auto;
+  }
+  .product-mobile-quick-picks .product-quick-quantities button {
+    min-width: 34px;
+    height: 33px;
+  }
+  .product-mobile-buybar {
+    grid-template-columns: auto minmax(0, 1fr);
+    min-height: 72px;
+  }
+  .product-mobile-buybar__total {
+    display: none;
+  }
+  .product-mobile-buybar .product-add-button {
+    width: 100%;
+    min-width: 0;
+    min-height: 49px;
+    padding: 0 12px;
+  }
+}
+@media (max-width: 380px) {
+  .product-mobile-quick-picks {
+    gap: 7px;
+    padding: 9px;
+  }
+  .product-mobile-quick-picks .product-quick-quantities {
+    gap: 4px;
+  }
+  .product-mobile-quick-picks .product-quick-quantities button {
+    min-width: 31px;
+    height: 31px;
+    padding: 0 7px;
+  }
+  .product-mobile-buybar {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 8px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .product-gallery__zoom,
+  .product-gallery__arrow {
+    transition: none;
+    backdrop-filter: none;
+  }
+}
